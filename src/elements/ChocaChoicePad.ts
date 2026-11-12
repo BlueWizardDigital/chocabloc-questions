@@ -1,4 +1,5 @@
 import type { Choice } from '../types';
+import { coinPictureCss } from './coin-picture-css';
 import { orderFixedChoiceSet } from '../helpers/choice-order';
 
 /**
@@ -31,23 +32,8 @@ function coinList(value: unknown): string[] | null {
   return [...(items as string[])].sort((a, b) => COIN_ORDER.indexOf(a) - COIN_ORDER.indexOf(b));
 }
 
-// Coin pictures in coin-list answers (Trello 476/475): the same lookup as the pile.
-// Order is currency-specific name, then the old name, then solid gold; `currency="cad|usd"`
-// on the pad picks the first. Names come from these allow-lists, never from content.
-const PICTURE_COIN_NAMES = ['toonie', 'loonie', 'quarter', 'dime', 'nickel', 'penny'] as const;
-const PICTURE_CURRENCIES = ['cad', 'usd'] as const;
-const COIN_GOLD = 'linear-gradient(var(--cq-coin-fallback-bg, #d4af37), var(--cq-coin-fallback-bg, #d4af37))';
-const CHOICE_COIN_PICTURE_CSS = [
-  ...PICTURE_COIN_NAMES.map(
-    (n) => `[part~="choice-coin-${n}"] { background-image: var(--cq-coin-${n}-img, ${COIN_GOLD}); }`,
-  ),
-  ...PICTURE_CURRENCIES.flatMap((c) =>
-    PICTURE_COIN_NAMES.map(
-      (n) =>
-        `:host([currency="${c}"]) [part~="choice-coin-${n}"] { background-image: var(--cq-coin-${c}-${n}-img, var(--cq-coin-${n}-img, ${COIN_GOLD})); }`,
-    ),
-  ),
-].join('\n    ');
+// Coin-list answers use the same picture lookup as the pile; `currency="cad|usd"` on the pad picks the currency.
+const CHOICE_COIN_PICTURE_CSS = coinPictureCss('choice-coin', ':host([currency="{cur}"])');
 
 const TEMPLATE = `
   <style>

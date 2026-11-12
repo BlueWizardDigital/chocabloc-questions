@@ -290,7 +290,7 @@ describe('<choca-coin-pile> per-currency coin pictures', () => {
     });
   });
 
-  it('marks the canvas with the currency, and nothing for a question without one', async () => {
+  it('marks the canvas and the pad with the currency', async () => {
     const el = mount(`<choca-coin-pile seed="1"></choca-coin-pile>`);
     await setQuestion(el, quarterQ('USD'));
     const canvas = el.shadowRoot!.querySelector('[part="canvas"]')!;
@@ -299,5 +299,24 @@ describe('<choca-coin-pile> per-currency coin pictures', () => {
     expect(canvas.getAttribute('currency')).to.equal('cad');
     const pad = el.shadowRoot!.querySelector('choca-choice-pad')!;
     expect(pad.getAttribute('currency')).to.equal('cad');
+  });
+
+  it('drops a stale currency when the next question has none', async () => {
+    const el = mount(`<choca-coin-pile seed="1"></choca-coin-pile>`);
+    await setQuestion(el, quarterQ('USD'));
+    const canvas = el.shadowRoot!.querySelector('[part="canvas"]')!;
+    const pad = el.shadowRoot!.querySelector('choca-choice-pad')!;
+    expect(canvas.getAttribute('currency')).to.equal('usd');
+    expect(pad.getAttribute('currency')).to.equal('usd');
+    await setQuestion(el, {
+      id: 'NOCUR',
+      skillIds: ['MONEY-COIN-ID-CAD'],
+      format: 'text',
+      content: { stem: 'Which coin?', coinScene: { coins: { quarter: 1 } } },
+      answer: 'quarter',
+      distractors: [{ value: 'dime', errorType: 'other' }],
+    });
+    expect(canvas.getAttribute('currency')).to.equal(null);
+    expect(pad.getAttribute('currency')).to.equal(null);
   });
 });

@@ -8,28 +8,11 @@ import type {
 } from '../types';
 import { syncChoicePad, handlePick } from './shared-pad';
 import { formatCoinCountForScreenReader } from '../helpers/formatters';
+import { coinPictureCss } from './coin-picture-css';
 import './ChocaChoicePad';
 
-// Coin pictures (Trello 476/475). For coin <name> under currency <cur> the picture is
-// var(--cq-coin-<cur>-<name>-img, var(--cq-coin-<name>-img, <gold>)). <gold> is a solid
-// gradient of --cq-coin-fallback-bg, so a game's picture is never painted over a
-// background-color, and a variable set to `none` draws neither picture nor gold. The
-// canvas carries `currency="cad|usd"`; without it only the old names apply. Names
-// come from these allow-lists, never from content.
-const PICTURE_COIN_NAMES = ['toonie', 'loonie', 'quarter', 'dime', 'nickel', 'penny'] as const;
-const PICTURE_CURRENCIES = ['cad', 'usd'] as const;
-const COIN_GOLD = 'linear-gradient(var(--cq-coin-fallback-bg, #d4af37), var(--cq-coin-fallback-bg, #d4af37))';
-const COIN_PICTURE_CSS = [
-  ...PICTURE_COIN_NAMES.map(
-    (n) => `[part~="coin-${n}"] { background-image: var(--cq-coin-${n}-img, ${COIN_GOLD}); }`,
-  ),
-  ...PICTURE_CURRENCIES.flatMap((c) =>
-    PICTURE_COIN_NAMES.map(
-      (n) =>
-        `[part="canvas"][currency="${c}"] [part~="coin-${n}"] { background-image: var(--cq-coin-${c}-${n}-img, var(--cq-coin-${n}-img, ${COIN_GOLD})); }`,
-    ),
-  ),
-].join('\n    ');
+// The canvas carries `currency="cad|usd"`; without it only the old names apply.
+const COIN_PICTURE_CSS = coinPictureCss('coin', '[part="canvas"][currency="{cur}"]');
 
 const TEMPLATE = `
   <style>
