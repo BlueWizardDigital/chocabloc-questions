@@ -21,6 +21,27 @@
       "answerToken": "eyJxaWQiOiJNTS1DQUQtUS0wMDEiLCJ1aWQiOjQyLCJleHAiOjE3MTkzMjQ4MDB9.fakehexsig0123456789abcdef0123456789abcdef0123456789abcdef0123"
     },
     {
+      "id": "MONEY-MIXED-BILLS-COINS-CAD-3n-4d-4q-5l-0t-0b5-0b10-2b20-1b50-0b100",
+      "format": "money_count_mixed",
+      "imageType": "coins",
+      "skillIds": ["MONEY-MIXED-BILLS-COINS-CAD"],
+      "questionText": "How much money is shown?",
+      "content": {
+        "bills": { "5": 0, "10": 0, "20": 2, "50": 1, "100": 0 },
+        "coins": { "dime": 4, "loonie": 5, "nickel": 3, "toonie": 0, "quarter": 4 },
+        "operation": "money_count_mixed"
+      },
+      "choices": [
+        { "value": "9655" },
+        { "value": "9555" },
+        { "value": "9755" },
+        { "value": "8655" }
+      ],
+      "difficulty": "medium",
+      "kidLevel": 9,
+      "answerToken": "eyJxaWQiOiJNT05FWS1NSVhFRC1CSUxMUyIsInVpZCI6NDIsImV4cCI6MTcxOTMyNDgwMH0.fakehexsig0123456789abcdef0123456789abcdef0123456789abcdef0123"
+    },
+    {
       "id": "GEO-IDENT-TRIANGLE-007",
       "format": "geometry_attributes",
       "imageType": "shape_2d",

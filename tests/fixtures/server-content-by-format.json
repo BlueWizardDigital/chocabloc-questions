@@ -1,5 +1,5 @@
 {
-  "_source": "server-new e6ce027 services/renderContent.js",
+  "_source": "server-new dc3e149 services/renderContent.js",
   "CONTENT_BY_FORMAT": {
     "addition": [
       "operands",
@@ -357,6 +357,16 @@
           "quarter",
           "loonie",
           "toonie"
+        ]
+      },
+      {
+        "bills": [
+          "1",
+          "5",
+          "10",
+          "20",
+          "50",
+          "100"
         ]
       },
       "operation"

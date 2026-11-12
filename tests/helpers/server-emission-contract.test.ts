@@ -54,10 +54,29 @@ describe('server emission contract (F6 stage 5)', () => {
     for (const raw of fixture.questions) {
       const q = normalizeQuestion(raw)!;
       expect(q.skillIds).toEqual(raw.skillIds);
-      expect(q.format).toBe(raw.format);
+      const isMoney = raw.format === 'money' || raw.format === 'money_count_mixed';
+      // The normalizer folds money_count_mixed into the one `money` format.
+      expect(q.format).toBe(isMoney ? 'money' : raw.format);
       expect(q.questionText).toBe(raw.questionText);
+      if (isMoney) {
+        // Money is reshaped on purpose: the normalizer adds `currency` (from
+        // the skill id), drops `operation` and keeps only non-zero bills.
+        const rc = raw.content as {
+          coins: Record<string, number>;
+          bills?: Record<string, number>;
+        };
+        const expected: Record<string, unknown> = {
+          currency: raw.skillIds.some((s) => s.endsWith('-USD')) ? 'USD' : 'CAD',
+          coins: rc.coins,
+        };
+        if (rc.bills) {
+          expected.bills = Object.fromEntries(Object.entries(rc.bills).filter(([, n]) => n > 0));
+        }
+        expect(q.content).toEqual(expected);
+        continue;
+      }
       // content is passed through (sanitization happens server-side via
-      // RENDER_CONTENT_KEYS; lib trusts the server-emitted content shape)
+      // CONTENT_BY_FORMAT; lib trusts the server-emitted content shape)
       expect(q.content).toEqual(raw.content);
     }
   });

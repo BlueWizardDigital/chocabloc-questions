@@ -5,6 +5,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.0-beta.8] — 2026-11-12
+
+**Minor** (Trello 476): bills in money questions; nothing renamed or removed. Only Monkey Money and the ChocaBLOC host app move to this release now.
+
+### Added
+
+- **Bills in money questions** (minor): `<choca-coin-pile>` draws `content.bills` as a fanned pile per
+  kind above the coins, biggest first, up to 10 of a kind. New parts `bill-piles`, `bill-pile`,
+  `bill-pile-<v>`, `bill`, `bill-<v>` and `bill-label`; new variables `--cq-bill-<cur>-<value>-img`
+  and `--cq-bill-width` (default `112px`). With no picture set, a bill is a light card labelled
+  `$<v>`. Screen readers hear the bills first; `formatCoinCountForScreenReader` takes an optional
+  `bills` argument. Like the coin parts, the bill parts can't be styled from outside
+  `<chocabloc-question>`; set the variables on the host. New exports from `chocabloc-questions/helpers`
+  and the root: `moneyCurrency(content, skillIds)`, `cleanBills(raw, currency)`, `CAD_BILL_VALUES`,
+  `USD_BILL_VALUES`, and the types `CADBillValue`, `USDBillValue`, `BillValue`; `MoneyContent`
+  gains an optional `bills`.
+- **Per-currency coin pictures** (minor): `--cq-coin-<cur>-<name>-img` (`cad` or `usd`), falling
+  back to `--cq-coin-<name>-img`.
+- **`currency` on `<choca-choice-pad>`** (minor): an attribute (`cad` or `usd`) the library sets, so
+  the pad's coins use the per-currency pictures. The coin pile's canvas carries it too.
+
+### Fixed
+
+- **One currency rule for every money path:** `content.currency` when it is `CAD` or `USD`,
+  otherwise the `-CAD`/`-USD` skill id. Legacy money rows used to ignore `content.currency`.
+- **The gold ring under pictured coins:** the gold placeholder is now painted only when a coin's
+  picture variable is unset, in the pile and in the pad. This is a visible change for every host
+  that sets coin pictures: the ring that showed around them is gone.
+
 ## [0.7.0-beta.7] — 2026-11-09
 
 **Minor**: the help panel obeys the game's Mute; nothing renamed or removed. Only Cocoa Lab moves to this release now.

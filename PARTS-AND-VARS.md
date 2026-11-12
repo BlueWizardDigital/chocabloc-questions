@@ -38,6 +38,16 @@ themes are expected to meet the same bar.
 | `coin-toonie` | Toonie coins (CAD) |
 | `coin-row` | One row per non-empty denomination (high-to-low order) |
 | `coin-row-<name>` | Specific denomination row (e.g. `coin-row-quarter`) |
+| `bill-piles` | Wrapper above the coin rows, one pile per bill kind, biggest first. Only on questions that carry bills — v0.7.0-beta.8+ |
+| `bill-pile` | Every bill pile (a fan of one kind of bill) — v0.7.0-beta.8+ |
+| `bill-pile-<v>` | One kind's pile, `<v>` the face value: `1`, `5`, `10`, `20`, `50`, `100` (e.g. `bill-pile-20`) — v0.7.0-beta.8+ |
+| `bill` | Every bill — v0.7.0-beta.8+ |
+| `bill-<v>` | Bills of one value (e.g. `bill-20`) — v0.7.0-beta.8+ |
+| `bill-label` | The `$<v>` text on the placeholder card drawn when no picture is set — v0.7.0-beta.8+ |
+
+The `bill*` parts, like the `coin*` parts, can't be styled from outside `<chocabloc-question>`: the
+coin pile sits in its shadow tree, so `chocabloc-question::part(bill)` doesn't reach it. Set the
+`--cq-bill-*` and `--cq-coin-*` variables on the host instead; they inherit through.
 
 | Var | Default | Purpose |
 |-----|---------|---------|
@@ -65,6 +75,17 @@ themes are expected to meet the same bar.
 | `--cq-coin-quarter-img` | `none` | Quarter sprite URL |
 | `--cq-coin-loonie-img` | `none` | Loonie sprite URL |
 | `--cq-coin-toonie-img` | `none` | Toonie sprite URL |
+| `--cq-coin-<cur>-<name>-img` | `--cq-coin-<name>-img` | Per-currency coin sprite, `<cur>` is `cad` or `usd` (e.g. `--cq-coin-usd-penny-img`). Falls back to the plain variable above, so a CAD penny and a USD penny can look different — v0.7.0-beta.8+ |
+| `--cq-bill-<cur>-<value>-img` | unset | Bill picture, e.g. `--cq-bill-cad-20-img`. CAD has 5, 10, 20, 50, 100; USD has 1, 5, 10, 20, 50, 100. Unset draws a light card labelled `$<value>`; `none` draws no picture and no card — v0.7.0-beta.8+ |
+| `--cq-bill-width` | `112px` | Width of one bill. The height follows the real note (CAD 512:235, USD 512:218) and the fan step scales with it — v0.7.0-beta.8+ |
+
+**The gold disc** (`--cq-coin-fallback-bg`) is painted only when a coin's picture variable is
+unset. A coin with a picture has nothing painted under it, in the pile and in the choice pad
+(before beta.8 a gold ring showed under pictured coins). A variable set to `none` draws neither
+picture nor gold.
+
+The `<choca-choice-pad>` has a `currency` attribute (`cad` or `usd`) that the library sets, so the
+pad's coin pictures use the per-currency variables. Hosts don't set it.
 
 ## `<choca-canvas-question>` — base-10 blocks
 
