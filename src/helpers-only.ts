@@ -51,6 +51,13 @@ export {
   COIN_VALUES_CAD,
 } from './helpers/computers/money';
 
+export {
+  CAD_BILL_VALUES,
+  USD_BILL_VALUES,
+  cleanBills,
+  moneyCurrency,
+} from './helpers/money-bills';
+
 export { parseInputAnswer } from './helpers/input-parser';
 
 export {
@@ -66,6 +73,9 @@ export type {
   MoneyContent,
   MoneyContentUSD,
   MoneyContentCAD,
+  CADBillValue,
+  USDBillValue,
+  BillValue,
   TextOnlyQuestion,
   GeometryAttributesQuestion,
   GeometryAttributesContent,

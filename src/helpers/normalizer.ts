@@ -8,6 +8,8 @@ import type {
   AnswerValue,
   USDCoinName,
   CADCoinName,
+  CADBillValue,
+  USDBillValue,
   GeometryAttributesQuestion,
   GeometryClassifyQuestion,
   GeometryPropertiesQuestion,
@@ -41,6 +43,7 @@ import type {
   Base10BlocksContent,
 } from '../types';
 import { NormalizeError, ParseError } from '../types';
+import { cleanBills, moneyCurrency } from './money-bills';
 import { parseQuestion, isQuestionLike } from './parsers';
 import { isProd } from '../internal/env';
 
@@ -57,24 +60,6 @@ export type NormalizeOptions = {
 const USD_COIN_KEYS: readonly USDCoinName[] = ['penny', 'nickel', 'dime', 'quarter'];
 const CAD_COIN_KEYS: readonly CADCoinName[] = ['nickel', 'dime', 'quarter', 'loonie', 'toonie'];
 const INPUT_ANSWER_TYPES: ReadonlySet<string> = new Set(['numeric', 'text', 'expression']);
-
-function inferCurrency(skillIds: string[]): Currency {
-  let usdFound = false;
-  let cadFound = false;
-  for (const id of skillIds) {
-    if (id.endsWith('-USD')) usdFound = true;
-    if (id.endsWith('-CAD')) cadFound = true;
-  }
-  if (usdFound && cadFound) {
-    throw new NormalizeError(
-      'Ambiguous currency in skill ids: both -USD and -CAD suffixes present',
-      skillIds,
-    );
-  }
-  if (usdFound) return 'USD';
-  if (cadFound) return 'CAD';
-  throw new NormalizeError('Cannot infer currency from skill ids', skillIds);
-}
 
 function normalizeDistractors(raw: unknown): Distractor[] {
   if (!Array.isArray(raw)) return [];
@@ -112,7 +97,8 @@ function normalizeMoneyContent(rawContent: unknown, currency: Currency): MoneyCo
       const v = coinSrc[key];
       if (typeof v === 'number' && v >= 0 && Number.isFinite(v)) coins[key] = v;
     }
-    return { currency: 'USD', coins };
+    const bills = cleanBills(cc['bills'], 'USD') as Partial<Record<USDBillValue, number>> | undefined;
+    return { currency: 'USD', coins, ...(bills ? { bills } : {}) };
   }
 
   const coins: Partial<Record<CADCoinName, number>> = {};
@@ -120,7 +106,8 @@ function normalizeMoneyContent(rawContent: unknown, currency: Currency): MoneyCo
     const v = coinSrc[key];
     if (typeof v === 'number' && v >= 0 && Number.isFinite(v)) coins[key] = v;
   }
-  return { currency: 'CAD', coins };
+  const bills = cleanBills(cc['bills'], 'CAD') as Partial<Record<CADBillValue, number>> | undefined;
+  return { currency: 'CAD', coins, ...(bills ? { bills } : {}) };
 }
 
 function getString(r: Record<string, unknown>, key: string, fallbackKey?: string): string | undefined {
@@ -217,7 +204,7 @@ function normalizeMoneyRow(r: Record<string, unknown>): MoneyQuestion {
   if (base.skillIds.length === 0) {
     throw new NormalizeError('Money question missing skill_ids', r);
   }
-  const currency = inferCurrency(base.skillIds);
+  const currency = moneyCurrency(r['content'], base.skillIds);
   const content = normalizeMoneyContent(r['content'], currency);
   const rawAns = r['answer'];
   const answer =
@@ -654,7 +641,7 @@ function normalizeMoneyBudgetAdjustRow(r: Record<string, unknown>): MoneyBudgetA
   if (rawCurrency === 'USD' || rawCurrency === 'CAD') currency = rawCurrency;
   else if (rawCurrency !== undefined) throw new NormalizeError('money_budget_adjust invalid currency', r);
   else {
-    try { currency = inferCurrency(base.skillIds); } catch { currency = 'CAD'; }
+    try { currency = moneyCurrency(undefined, base.skillIds); } catch { currency = 'CAD'; }
   }
   const solveFor = getString(c, 'solve_for');
   if (!solveFor) throw new NormalizeError('money_budget_adjust missing solve_for', r);
@@ -962,14 +949,10 @@ function buildCoinScene(
   const list = c['coins'];
   if (!Array.isArray(list) || list.length === 0) return undefined;
   let currency: Currency;
-  if (c['currency'] === 'USD' || c['currency'] === 'CAD') {
-    currency = c['currency'];
-  } else {
-    try {
-      currency = inferCurrency(skillIds);
-    } catch {
-      return undefined;
-    }
+  try {
+    currency = moneyCurrency(c, skillIds);
+  } catch {
+    return undefined;
   }
   const valid: readonly string[] = currency === 'USD' ? USD_COIN_KEYS : CAD_COIN_KEYS;
   const coins: Record<string, number> = {};
@@ -1127,10 +1110,7 @@ function doNormalize(raw: unknown): NormalizedQuestion {
     // Same money routing as normalizeMoneyRow: the coins become a pile. The
     // platform strips content.currency, so it comes from the -USD/-CAD skill id.
     if (format === 'money' || format === 'money_count_mixed') {
-      const currency =
-        content['currency'] === 'USD' || content['currency'] === 'CAD'
-          ? content['currency']
-          : inferCurrency(base.skillIds);
+      const currency = moneyCurrency(content, base.skillIds);
       const money: MoneyQuestion = {
         ...base, format: 'money', imageType: 'coins',
         content: normalizeMoneyContent(content, currency), choices,

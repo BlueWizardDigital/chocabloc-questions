@@ -35,6 +35,11 @@ export type USDCoinName = 'penny' | 'nickel' | 'dime' | 'quarter';
 export type CADCoinName = 'nickel' | 'dime' | 'quarter' | 'loonie' | 'toonie';
 export type CoinName = USDCoinName | CADCoinName;
 
+// Bill denominations are strings: they are JSON keys ("20").
+export type CADBillValue = '5' | '10' | '20' | '50' | '100';
+export type USDBillValue = '1' | '5' | '10' | '20' | '50' | '100';
+export type BillValue = CADBillValue | USDBillValue;
+
 export type BaseQuestion = {
   id: string;
   skillIds: SkillId[];
@@ -68,11 +73,13 @@ export type BaseQuestion = {
 // USD / CAD content variants discriminated on currency
 export type MoneyContentUSD = {
   coins: Partial<Record<USDCoinName, number>>;
+  bills?: Partial<Record<USDBillValue, number>>;
   currency: 'USD';
 };
 
 export type MoneyContentCAD = {
   coins: Partial<Record<CADCoinName, number>>;
+  bills?: Partial<Record<CADBillValue, number>>;
   currency: 'CAD';
 };
 
