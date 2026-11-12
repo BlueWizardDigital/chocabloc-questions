@@ -177,3 +177,127 @@ describe('<choca-coin-pile> M2 a11y', () => {
     expect(orders[1]).to.deep.equal(orders[2]);
   });
 });
+
+// Trello 476/475: per-currency coin pictures, and no gold under a picture.
+describe('<choca-coin-pile> per-currency coin pictures', () => {
+  const A = 'url("data:image/gif;base64,R0lGODlhAQABAAAAACw=")';
+  const B = 'url("data:image/gif;base64,R0lGODlhAgACAAAAACw=")';
+  const bgImage = (v: string): string => {
+    const ref = document.createElement('div');
+    ref.style.backgroundImage = v;
+    document.body.appendChild(ref);
+    const out = getComputedStyle(ref).backgroundImage;
+    ref.remove();
+    return out;
+  };
+  const GOLD = 'linear-gradient(#d4af37, #d4af37)';
+  const TRANSPARENT = 'linear-gradient(transparent, transparent)';
+  const coin = (el: HTMLElement, name: string): HTMLElement =>
+    el.shadowRoot!.querySelector(`[part~="coin-${name}"]`) as HTMLElement;
+  const quarterQ = (cur: 'USD' | 'CAD'): Record<string, unknown> =>
+    moneyQ({
+      skillIds: [`MONEY-COIN-VALUE-${cur}`],
+      content: { coins: { quarter: 1 }, currency: cur },
+    });
+  const sceneQ = (cur: 'USD' | 'CAD'): Record<string, unknown> => ({
+    id: 'SCENE',
+    skillIds: [`MONEY-COIN-ID-${cur}`],
+    format: 'text',
+    content: {
+      stem: 'Which coins are silver?',
+      coinChoices: true,
+      coinScene: { coins: { quarter: 1 }, currency: cur },
+    },
+    answer: ['quarter'],
+    distractors: [{ value: ['dime'], errorType: 'other' }],
+  });
+  const padCoin = (el: HTMLElement): HTMLElement => {
+    const pad = el.shadowRoot!.querySelector('choca-choice-pad') as HTMLElement;
+    return pad.shadowRoot!.querySelector('[part~="choice-coin"]') as HTMLElement;
+  };
+
+  it('per-currency coin picture wins over the old name', async () => {
+    const el = mount(`<choca-coin-pile seed="1"></choca-coin-pile>`);
+    el.style.setProperty('--cq-coin-quarter-img', A);
+    el.style.setProperty('--cq-coin-usd-quarter-img', B);
+    await setQuestion(el, quarterQ('USD'));
+    expect(getComputedStyle(coin(el, 'quarter')).backgroundImage).to.equal(bgImage(B));
+    await setQuestion(el, quarterQ('CAD'));
+    expect(getComputedStyle(coin(el, 'quarter')).backgroundImage).to.equal(bgImage(A));
+  });
+
+  it('old name alone still works', async () => {
+    const el = mount(`<choca-coin-pile seed="1"></choca-coin-pile>`);
+    el.style.setProperty('--cq-coin-loonie-img', A);
+    await setQuestion(
+      el,
+      moneyQ({
+        skillIds: ['MONEY-COIN-VALUE-CAD'],
+        content: { coins: { loonie: 1 }, currency: 'CAD' },
+        answer: 1,
+      }),
+    );
+    expect(getComputedStyle(coin(el, 'loonie')).backgroundImage).to.equal(bgImage(A));
+  });
+
+  it('USD then CAD on the same element switches the quarter, in the canvas and the pad', async () => {
+    const el = mount(`<choca-coin-pile seed="1"></choca-coin-pile>`);
+    el.style.setProperty('--cq-coin-usd-quarter-img', B);
+    el.style.setProperty('--cq-coin-cad-quarter-img', A);
+    await setQuestion(el, quarterQ('USD'));
+    expect(getComputedStyle(coin(el, 'quarter')).backgroundImage).to.equal(bgImage(B));
+    await setQuestion(el, quarterQ('CAD'));
+    expect(getComputedStyle(coin(el, 'quarter')).backgroundImage).to.equal(bgImage(A));
+
+    await setQuestion(el, sceneQ('USD'));
+    expect(getComputedStyle(padCoin(el)).backgroundImage).to.equal(bgImage(B));
+    await setQuestion(el, sceneQ('CAD'));
+    expect(getComputedStyle(padCoin(el)).backgroundImage).to.equal(bgImage(A));
+  });
+
+  describe('gold only when unset', () => {
+    const cases: [string, (el: HTMLElement) => void, string][] = [
+      ['no variable', () => {}, GOLD],
+      ['none', (el) => el.style.setProperty('--cq-coin-quarter-img', 'none'), 'none'],
+      [
+        'transparent fallback',
+        (el) => el.style.setProperty('--cq-coin-fallback-bg', 'transparent'),
+        TRANSPARENT,
+      ],
+    ];
+    for (const [name, setup, expected] of cases) {
+      it(`${name}: canvas coin and pad coin`, async () => {
+        const el = mount(`<choca-coin-pile seed="1"></choca-coin-pile>`);
+        setup(el);
+        await setQuestion(el, quarterQ('USD'));
+        expect(getComputedStyle(coin(el, 'quarter')).backgroundImage).to.equal(bgImage(expected));
+        await setQuestion(el, sceneQ('CAD'));
+        expect(getComputedStyle(padCoin(el)).backgroundImage).to.equal(bgImage(expected));
+      });
+    }
+
+    it('picture set: exactly the picture, nothing painted under it', async () => {
+      const el = mount(`<choca-coin-pile seed="1"></choca-coin-pile>`);
+      el.style.setProperty('--cq-coin-usd-quarter-img', A);
+      await setQuestion(el, quarterQ('USD'));
+      const cs = getComputedStyle(coin(el, 'quarter'));
+      expect(cs.backgroundImage).to.equal(bgImage(A));
+      expect(cs.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+      await setQuestion(el, sceneQ('USD'));
+      const ps = getComputedStyle(padCoin(el));
+      expect(ps.backgroundImage).to.equal(bgImage(A));
+      expect(ps.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    });
+  });
+
+  it('marks the canvas with the currency, and nothing for a question without one', async () => {
+    const el = mount(`<choca-coin-pile seed="1"></choca-coin-pile>`);
+    await setQuestion(el, quarterQ('USD'));
+    const canvas = el.shadowRoot!.querySelector('[part="canvas"]')!;
+    expect(canvas.getAttribute('currency')).to.equal('usd');
+    await setQuestion(el, sceneQ('CAD'));
+    expect(canvas.getAttribute('currency')).to.equal('cad');
+    const pad = el.shadowRoot!.querySelector('choca-choice-pad')!;
+    expect(pad.getAttribute('currency')).to.equal('cad');
+  });
+});

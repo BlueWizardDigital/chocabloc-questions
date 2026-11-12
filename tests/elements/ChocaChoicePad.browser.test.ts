@@ -407,3 +407,52 @@ describe('<choca-choice-pad> layout and picked-choice vars (v0.7.0-beta.2)', () 
     for (const b of rest) expect(css(b).opacity).to.equal('0.6');
   });
 });
+
+describe('<choca-choice-pad currency> coin pictures', () => {
+  const A = 'url("data:image/gif;base64,R0lGODlhAQABAAAAACw=")';
+  const B = 'url("data:image/gif;base64,R0lGODlhAgACAAAAACw=")';
+  const bgImage = (v: string): string => {
+    const ref = document.createElement('div');
+    ref.style.backgroundImage = v;
+    document.body.appendChild(ref);
+    const out = getComputedStyle(ref).backgroundImage;
+    ref.remove();
+    return out;
+  };
+  const coinOf = (el: HTMLElement): HTMLElement =>
+    el.shadowRoot!.querySelector('[part~="choice-coin-quarter"]') as HTMLElement;
+  const make = async (attrs = ''): Promise<HTMLElement> => {
+    const el = mount(`<choca-choice-pad mode="mc" coin-choices ${attrs}></choca-choice-pad>`);
+    await setChoicesAndAwait(el, [{ value: ['quarter'] }]);
+    return el;
+  };
+
+  it('the currency attribute picks the per-currency picture, then the old name', async () => {
+    const el = await make('currency="usd"');
+    el.style.setProperty('--cq-coin-quarter-img', A);
+    el.style.setProperty('--cq-coin-usd-quarter-img', B);
+    expect(getComputedStyle(coinOf(el)).backgroundImage).to.equal(bgImage(B));
+    el.setAttribute('currency', 'cad');
+    expect(getComputedStyle(coinOf(el)).backgroundImage).to.equal(bgImage(A));
+    el.removeAttribute('currency');
+    expect(getComputedStyle(coinOf(el)).backgroundImage).to.equal(bgImage(A));
+  });
+
+  it('gold only when unset', async () => {
+    const gold = bgImage('linear-gradient(#d4af37, #d4af37)');
+    const el = await make('currency="cad"');
+    expect(getComputedStyle(coinOf(el)).backgroundImage).to.equal(gold);
+    el.style.setProperty('--cq-coin-quarter-img', 'none');
+    expect(getComputedStyle(coinOf(el)).backgroundImage).to.equal('none');
+    el.style.removeProperty('--cq-coin-quarter-img');
+    el.style.setProperty('--cq-coin-fallback-bg', 'transparent');
+    expect(getComputedStyle(coinOf(el)).backgroundImage).to.equal(
+      bgImage('linear-gradient(transparent, transparent)'),
+    );
+    el.style.removeProperty('--cq-coin-fallback-bg');
+    el.style.setProperty('--cq-coin-cad-quarter-img', A);
+    const cs = getComputedStyle(coinOf(el));
+    expect(cs.backgroundImage).to.equal(bgImage(A));
+    expect(cs.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+  });
+});

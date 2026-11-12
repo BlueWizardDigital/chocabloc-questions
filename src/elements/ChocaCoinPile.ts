@@ -10,6 +10,27 @@ import { syncChoicePad, handlePick } from './shared-pad';
 import { formatCoinCountForScreenReader } from '../helpers/formatters';
 import './ChocaChoicePad';
 
+// Coin pictures (Trello 476/475). For coin <name> under currency <cur> the picture is
+// var(--cq-coin-<cur>-<name>-img, var(--cq-coin-<name>-img, <gold>)). <gold> is a solid
+// gradient of --cq-coin-fallback-bg, so a game's picture is never painted over a
+// background-color, and a variable set to `none` draws neither picture nor gold. The
+// canvas carries `currency="cad|usd"`; without it only the old names apply. Names
+// come from these allow-lists, never from content.
+const PICTURE_COIN_NAMES = ['toonie', 'loonie', 'quarter', 'dime', 'nickel', 'penny'] as const;
+const PICTURE_CURRENCIES = ['cad', 'usd'] as const;
+const COIN_GOLD = 'linear-gradient(var(--cq-coin-fallback-bg, #d4af37), var(--cq-coin-fallback-bg, #d4af37))';
+const COIN_PICTURE_CSS = [
+  ...PICTURE_COIN_NAMES.map(
+    (n) => `[part~="coin-${n}"] { background-image: var(--cq-coin-${n}-img, ${COIN_GOLD}); }`,
+  ),
+  ...PICTURE_CURRENCIES.flatMap((c) =>
+    PICTURE_COIN_NAMES.map(
+      (n) =>
+        `[part="canvas"][currency="${c}"] [part~="coin-${n}"] { background-image: var(--cq-coin-${c}-${n}-img, var(--cq-coin-${n}-img, ${COIN_GOLD})); }`,
+    ),
+  ),
+].join('\n    ');
+
 const TEMPLATE = `
   <style>
     :host {
@@ -69,7 +90,6 @@ const TEMPLATE = `
       width: var(--cq-coin-px);
       height: var(--cq-coin-px);
       border-radius: 50%;
-      background-color: var(--cq-coin-fallback-bg, #d4af37);
       background-size: contain;
       background-position: center;
       background-repeat: no-repeat;
@@ -79,12 +99,13 @@ const TEMPLATE = `
     [part~="coin"]:not(:first-child) {
       margin-left: calc(var(--cq-coin-px) * var(--cq-coin-overlap-frac, -0.25));
     }
-    [part~="coin-toonie"]  { --cq-coin-px: var(--cq-coin-toonie-size, var(--cq-coin-size, 56px));  background-image: var(--cq-coin-toonie-img, none); }
-    [part~="coin-loonie"]  { --cq-coin-px: var(--cq-coin-loonie-size, var(--cq-coin-size, 56px));  background-image: var(--cq-coin-loonie-img, none); }
-    [part~="coin-quarter"] { --cq-coin-px: var(--cq-coin-quarter-size, var(--cq-coin-size, 56px)); background-image: var(--cq-coin-quarter-img, none); }
-    [part~="coin-dime"]    { --cq-coin-px: var(--cq-coin-dime-size, 40px);    background-image: var(--cq-coin-dime-img, none); }
-    [part~="coin-nickel"]  { --cq-coin-px: var(--cq-coin-nickel-size, 43px);  background-image: var(--cq-coin-nickel-img, none); }
-    [part~="coin-penny"]   { --cq-coin-px: var(--cq-coin-penny-size, 43px);   background-image: var(--cq-coin-penny-img, none); }
+    [part~="coin-toonie"]  { --cq-coin-px: var(--cq-coin-toonie-size, var(--cq-coin-size, 56px)); }
+    [part~="coin-loonie"]  { --cq-coin-px: var(--cq-coin-loonie-size, var(--cq-coin-size, 56px)); }
+    [part~="coin-quarter"] { --cq-coin-px: var(--cq-coin-quarter-size, var(--cq-coin-size, 56px)); }
+    [part~="coin-dime"]    { --cq-coin-px: var(--cq-coin-dime-size, 40px); }
+    [part~="coin-nickel"]  { --cq-coin-px: var(--cq-coin-nickel-size, 43px); }
+    [part~="coin-penny"]   { --cq-coin-px: var(--cq-coin-penny-size, 43px); }
+    ${COIN_PICTURE_CSS}
   </style>
   <div part="container" role="group" tabindex="-1">
     <div part="prompt"></div>
@@ -217,6 +238,9 @@ export class ChocaCoinPile extends HTMLElement {
     // label coins generically for assistive tech.
     const isScene = this._question.format === 'text';
     this._canvas.replaceChildren();
+    const cur = content.currency === 'USD' ? 'usd' : content.currency === 'CAD' ? 'cad' : null;
+    if (cur) this._canvas.setAttribute('currency', cur);
+    else this._canvas.removeAttribute('currency');
     for (const name of COIN_ORDER) {
       const count = coins[name] ?? 0;
       if (count <= 0) continue;

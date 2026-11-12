@@ -31,6 +31,24 @@ function coinList(value: unknown): string[] | null {
   return [...(items as string[])].sort((a, b) => COIN_ORDER.indexOf(a) - COIN_ORDER.indexOf(b));
 }
 
+// Coin pictures in coin-list answers (Trello 476/475): the same lookup as the pile.
+// Order is currency-specific name, then the old name, then solid gold; `currency="cad|usd"`
+// on the pad picks the first. Names come from these allow-lists, never from content.
+const PICTURE_COIN_NAMES = ['toonie', 'loonie', 'quarter', 'dime', 'nickel', 'penny'] as const;
+const PICTURE_CURRENCIES = ['cad', 'usd'] as const;
+const COIN_GOLD = 'linear-gradient(var(--cq-coin-fallback-bg, #d4af37), var(--cq-coin-fallback-bg, #d4af37))';
+const CHOICE_COIN_PICTURE_CSS = [
+  ...PICTURE_COIN_NAMES.map(
+    (n) => `[part~="choice-coin-${n}"] { background-image: var(--cq-coin-${n}-img, ${COIN_GOLD}); }`,
+  ),
+  ...PICTURE_CURRENCIES.flatMap((c) =>
+    PICTURE_COIN_NAMES.map(
+      (n) =>
+        `:host([currency="${c}"]) [part~="choice-coin-${n}"] { background-image: var(--cq-coin-${c}-${n}-img, var(--cq-coin-${n}-img, ${COIN_GOLD})); }`,
+    ),
+  ),
+].join('\n    ');
+
 const TEMPLATE = `
   <style>
     :host {
@@ -111,18 +129,12 @@ const TEMPLATE = `
       width: var(--cq-choice-coin-size, 32px);
       height: var(--cq-choice-coin-size, 32px);
       border-radius: 50%;
-      background-color: var(--cq-coin-fallback-bg, #d4af37);
       background-size: contain;
       background-position: center;
       background-repeat: no-repeat;
       flex: 0 0 auto;
     }
-    [part~="choice-coin-toonie"]  { background-image: var(--cq-coin-toonie-img, none); }
-    [part~="choice-coin-loonie"]  { background-image: var(--cq-coin-loonie-img, none); }
-    [part~="choice-coin-quarter"] { background-image: var(--cq-coin-quarter-img, none); }
-    [part~="choice-coin-dime"]    { background-image: var(--cq-coin-dime-img, none); }
-    [part~="choice-coin-nickel"]  { background-image: var(--cq-coin-nickel-img, none); }
-    [part~="choice-coin-penny"]   { background-image: var(--cq-coin-penny-img, none); }
+    ${CHOICE_COIN_PICTURE_CSS}
   </style>
   <div part="pad" role="radiogroup"></div>
 `;
@@ -135,7 +147,7 @@ export class ChocaChoicePad extends HTMLElement {
   private _pickedValueKey: string | null = null;
 
   static get observedAttributes(): string[] {
-    return ['mode', 'disabled', 'aria-label', 'student-answer', 'coin-choices'];
+    return ['mode', 'disabled', 'aria-label', 'student-answer', 'coin-choices', 'currency'];
   }
 
   constructor() {
