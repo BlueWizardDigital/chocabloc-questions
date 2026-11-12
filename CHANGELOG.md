@@ -28,6 +28,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The pad's `currency` follows the pile's rule for raw content:** a money question set directly on
+  `<choca-coin-pile>` with no `content.currency` now gets `currency` on the pad from its `-CAD`/`-USD`
+  skill id, as the canvas already did. Before, the pad drew no per-currency pictures.
 - **One currency rule for every money path:** `content.currency` when it is `CAD` or `USD`,
   otherwise the `-CAD`/`-USD` skill id. Legacy money rows used to ignore `content.currency`.
 - **The gold ring under pictured coins:** the gold placeholder is now painted only when a coin's

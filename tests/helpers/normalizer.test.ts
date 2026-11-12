@@ -464,6 +464,17 @@ describe('money bills', () => {
   });
 
   describe('cleanBills', () => {
+    it('ignores a polluted Object.prototype', () => {
+      (Object.prototype as Record<string, unknown>)['20'] = 1e9;
+      try {
+        const out = cleanBills({ '5': 1 }, 'CAD')!;
+        expect('20' in out).toBe(false);
+        expect(out).toEqual({ '5': 1 });
+      } finally {
+        delete (Object.prototype as Record<string, unknown>)['20'];
+      }
+    });
+
     it('is exported with ascending value lists', () => {
       expect(CAD_BILL_VALUES).toEqual(['5', '10', '20', '50', '100']);
       expect(USD_BILL_VALUES).toEqual(['1', '5', '10', '20', '50', '100']);

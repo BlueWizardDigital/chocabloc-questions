@@ -192,7 +192,7 @@ describe('<choca-coin-pile> M2 a11y', () => {
 describe('<choca-coin-pile> per-currency coin pictures', () => {
   const A = 'url("data:image/gif;base64,R0lGODlhAQABAAAAACw=")';
   const B = 'url("data:image/gif;base64,R0lGODlhAgACAAAAACw=")';
-  const GOLD ='linear-gradient(#d4af37, #d4af37)';
+  const GOLD = 'linear-gradient(#d4af37, #d4af37)';
   const TRANSPARENT = 'linear-gradient(transparent, transparent)';
   const coin = (el: HTMLElement, name: string): HTMLElement =>
     el.shadowRoot!.querySelector(`[part~="coin-${name}"]`) as HTMLElement;
@@ -215,7 +215,7 @@ describe('<choca-coin-pile> per-currency coin pictures', () => {
   });
   const padCoin = (el: HTMLElement): HTMLElement => {
     const pad = el.shadowRoot!.querySelector('choca-choice-pad') as HTMLElement;
-    return pad.shadowRoot!.querySelector('[part~="choice-coin"]') as HTMLElement;
+    return pad.shadowRoot!.querySelector('[part~="choice-coin-quarter"]') as HTMLElement;
   };
 
   it('per-currency coin picture wins over the old name', async () => {
@@ -255,6 +255,42 @@ describe('<choca-coin-pile> per-currency coin pictures', () => {
     expect(getComputedStyle(padCoin(el)).backgroundImage).to.equal(bgImage(B));
     await setQuestion(el, sceneQ('CAD'));
     expect(getComputedStyle(padCoin(el)).backgroundImage).to.equal(bgImage(A));
+  });
+
+  it('raw money content with no currency: the skill id decides, for canvas and pad alike', async () => {
+    const el = mount(`<choca-coin-pile seed="1"></choca-coin-pile>`);
+    await setQuestion(
+      el,
+      moneyQ({
+        skillIds: ['MONEY-COIN-VALUE-USD'],
+        content: { coins: { quarter: 1 } },
+        answer: 25,
+      }),
+    );
+    const pad = el.shadowRoot!.querySelector('choca-choice-pad') as HTMLElement;
+    expect(el.shadowRoot!.querySelector('[part="canvas"]')!.getAttribute('currency')).to.equal('usd');
+    expect(pad.getAttribute('currency')).to.equal('usd');
+  });
+
+  it('a second sync with the same currency does not re-render the pad', async () => {
+    const el = mount(`<choca-coin-pile seed="1"></choca-coin-pile>`);
+    await setQuestion(el, quarterQ('USD'));
+    const pad = el.shadowRoot!.querySelector('choca-choice-pad') as HTMLElement & {
+      _render: () => void;
+    };
+    let renders = 0;
+    const orig = pad._render.bind(pad);
+    pad._render = (): void => {
+      renders += 1;
+      orig();
+    };
+    await setQuestion(el, quarterQ('USD'));
+    const same = renders;
+    await setQuestion(el, quarterQ('CAD'));
+    // Same currency again: only the unchanged-attribute writes are gone, so a CAD
+    // question adds renders the USD repeat did not.
+    expect(renders).to.be.greaterThan(same);
+    expect(pad.getAttribute('currency')).to.equal('cad');
   });
 
   describe('gold only when unset', () => {

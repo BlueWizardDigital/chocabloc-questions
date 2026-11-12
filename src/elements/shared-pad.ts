@@ -6,6 +6,7 @@ import type {
 } from '../types';
 import { buildChoicePool } from '../helpers/choice-builder';
 import { validateAnswer } from '../helpers/validators';
+import { questionCurrency } from '../helpers/money-bills';
 
 export function syncChoicePad(
   question: NormalizedQuestion,
@@ -25,14 +26,13 @@ export function syncChoicePad(
   // v0.2.0: forward student-answer attribute for review-mode marking.
   // String-coerced comparison happens inside ChocaChoicePad._render (PC-3).
   const studentAnswer = host.getAttribute('student-answer');
-  // Trello 476: tell the pad which currency's coin pictures to draw. Read from the
-  // money content (or a text question's coinScene), allow-listed, never from free text.
-  const content = (question as { content?: { currency?: unknown; coinScene?: { currency?: unknown } } })
-    .content;
-  const rawCur = question.format === 'money' ? content?.currency : content?.coinScene?.currency;
-  const cur = rawCur === 'USD' ? 'usd' : rawCur === 'CAD' ? 'cad' : null;
-  if (cur) pad.setAttribute('currency', cur);
-  else pad.removeAttribute('currency');
+  // Trello 476: tell the pad which currency's coin pictures to draw. One rule shared
+  // with the pile (questionCurrency), allow-listed, never from free text. Set only on
+  // change: every attribute write re-renders the pad.
+  const cur = questionCurrency(question);
+  if (cur) {
+    if (pad.getAttribute('currency') !== cur) pad.setAttribute('currency', cur);
+  } else if (pad.hasAttribute('currency')) pad.removeAttribute('currency');
   if (studentAnswer != null) pad.setAttribute('student-answer', studentAnswer);
   else pad.removeAttribute('student-answer');
 }

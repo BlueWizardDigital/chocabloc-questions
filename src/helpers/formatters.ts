@@ -6,7 +6,7 @@ import type {
   QuestionFormat,
   USDCoinName,
 } from '../types';
-import { CAD_BILL_VALUES, USD_BILL_VALUES } from './money-bills';
+import { CAD_BILLS_DESC, USD_BILLS_DESC } from './money-bills';
 
 export type CurrencyFormatOptions = {
   currency?: Currency;
@@ -74,9 +74,6 @@ const COIN_LABELS: Readonly<Record<USDCoinName | CADCoinName, { one: string; man
 };
 
 // Bills read before the coins, biggest first (Trello 476).
-const CAD_BILLS_DESC: readonly BillValue[] = [...CAD_BILL_VALUES].reverse();
-const USD_BILLS_DESC: readonly BillValue[] = [...USD_BILL_VALUES].reverse();
-
 export function formatCoinCountForScreenReader(
   coins: Partial<Record<USDCoinName | CADCoinName, number>>,
   currency: Currency,

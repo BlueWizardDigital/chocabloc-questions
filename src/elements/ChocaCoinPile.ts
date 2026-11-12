@@ -8,10 +8,9 @@ import type {
   TextOnlyQuestion,
   USDCoinName,
 } from '../types';
-import { NormalizeError } from '../types';
 import { syncChoicePad, handlePick } from './shared-pad';
 import { formatCoinCountForScreenReader } from '../helpers/formatters';
-import { CAD_BILL_VALUES, USD_BILL_VALUES, cleanBills, moneyCurrency } from '../helpers/money-bills';
+import { CAD_BILLS_DESC, USD_BILLS_DESC, cleanBills, questionCurrency } from '../helpers/money-bills';
 import { billPictureCss, coinPictureCss } from './coin-picture-css';
 import './ChocaChoicePad';
 
@@ -182,22 +181,10 @@ function coinContent(q: CoinPileQuestion): MoneyContent | undefined {
   return q.format === 'money' ? q.content : q.content.coinScene;
 }
 
-// The currency to draw in, allow-listed. A host may set raw content straight on the
-// element, so a money question applies the one currency rule (content.currency, else
-// the -CAD/-USD skill id); a coin scene keeps its own currency only, as before.
+// The currency to draw in, allow-listed: the one rule shared with the pad (questionCurrency).
 function drawCurrency(q: CoinPileQuestion): Currency | null {
-  if (q.format === 'text') {
-    const c = coinContent(q)?.currency;
-    return c === 'USD' || c === 'CAD' ? c : null;
-  }
-  const ids: unknown = q.skillIds;
-  const skillIds = Array.isArray(ids) ? ids.filter((s): s is string => typeof s === 'string') : [];
-  try {
-    return moneyCurrency(q.content, skillIds);
-  } catch (e) {
-    if (e instanceof NormalizeError) return null;
-    throw e;
-  }
+  const c = questionCurrency(q);
+  return c === 'usd' ? 'USD' : c === 'cad' ? 'CAD' : null;
 }
 
 // Bills pass the element's own check (spec § 4.1) even when the normalizer was skipped.
@@ -313,11 +300,9 @@ export class ChocaCoinPile extends HTMLElement {
 
   // One pile per bill kind, biggest first. `bills` is already allow-listed (drawBills).
   private _renderBills(cur: Currency, bills: Partial<Record<BillValue, number>>): void {
-    const values: readonly BillValue[] = cur === 'USD' ? USD_BILL_VALUES : CAD_BILL_VALUES;
     const piles = document.createElement('div');
     piles.setAttribute('part', 'bill-piles');
-    for (let k = values.length - 1; k >= 0; k--) {
-      const value = values[k] as BillValue;
+    for (const value of cur === 'USD' ? USD_BILLS_DESC : CAD_BILLS_DESC) {
       const count = bills[value] ?? 0;
       if (count <= 0) continue;
       const pile = document.createElement('div');

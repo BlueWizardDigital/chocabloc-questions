@@ -5,6 +5,10 @@ import type { CADBillValue, USDBillValue, BillValue, Currency } from '../types';
 export const CAD_BILL_VALUES: readonly CADBillValue[] = ['5', '10', '20', '50', '100'];
 export const USD_BILL_VALUES: readonly USDBillValue[] = ['1', '5', '10', '20', '50', '100'];
 
+/** The same denominations, biggest first. */
+export const CAD_BILLS_DESC: readonly CADBillValue[] = [...CAD_BILL_VALUES].reverse();
+export const USD_BILLS_DESC: readonly USDBillValue[] = [...USD_BILL_VALUES].reverse();
+
 const MAX_BILL_COUNT = 10;
 
 /**
@@ -18,7 +22,8 @@ export function cleanBills(
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
   const src = raw as Record<string, unknown>;
   const allowed: readonly BillValue[] = currency === 'USD' ? USD_BILL_VALUES : CAD_BILL_VALUES;
-  const out: Partial<Record<BillValue, number>> = {};
+  // No prototype: a polluted Object.prototype must not add counts the readers would see.
+  const out: Partial<Record<BillValue, number>> = Object.create(null);
   let any = false;
   for (const key of allowed) {
     if (!Object.prototype.hasOwnProperty.call(src, key)) continue;
@@ -60,4 +65,33 @@ export function moneyCurrency(content: unknown, skillIds: string[]): Currency {
     if (c === 'USD' || c === 'CAD') return c;
   }
   return currencyFromSkillIds(skillIds);
+}
+
+/**
+ * The currency to draw a question's money in, as the lower-case CSS name, or null.
+ * A money question applies the one currency rule (moneyCurrency: content.currency,
+ * else the -CAD/-USD skill id); a text question with a coin scene uses the scene's
+ * own currency only. Allow-listed, so safe for an attribute value.
+ */
+export function questionCurrency(q: unknown): 'cad' | 'usd' | null {
+  if (typeof q !== 'object' || q === null) return null;
+  const r = q as Record<string, unknown>;
+  const content = r['content'];
+  if (r['format'] === 'money') {
+    const ids: unknown = r['skillIds'];
+    const skillIds = Array.isArray(ids) ? ids.filter((s): s is string => typeof s === 'string') : [];
+    try {
+      return moneyCurrency(content, skillIds) === 'USD' ? 'usd' : 'cad';
+    } catch (e) {
+      if (e instanceof NormalizeError) return null;
+      throw e;
+    }
+  }
+  if (typeof content !== 'object' || content === null) return null;
+  const scene = (content as Record<string, unknown>)['coinScene'];
+  const c =
+    typeof scene === 'object' && scene !== null
+      ? (scene as Record<string, unknown>)['currency']
+      : undefined;
+  return c === 'USD' ? 'usd' : c === 'CAD' ? 'cad' : null;
 }
