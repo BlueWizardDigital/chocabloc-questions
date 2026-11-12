@@ -119,4 +119,27 @@ describe('formatCoinCountForScreenReader (R2.10)', () => {
   it('handles CAD with single loonie singular', () => {
     expect(formatCoinCountForScreenReader({ loonie: 1 }, 'CAD')).toBe('1 loonie');
   });
+
+  // Trello 476: bills read before the coins, biggest first.
+  it('reads bills first', () => {
+    expect(formatCoinCountForScreenReader({ toonie: 3 }, 'CAD', { '5': 1, '20': 2 })).toBe(
+      '2 $20 bills, 1 $5 bill, 3 toonies',
+    );
+  });
+
+  it('no bills: output unchanged', () => {
+    const coins = { nickel: 1, dime: 3, toonie: 4 };
+    expect(formatCoinCountForScreenReader(coins, 'CAD', undefined)).toBe('4 toonies, 3 dimes, 1 nickel');
+    expect(formatCoinCountForScreenReader(coins, 'CAD', {})).toBe('4 toonies, 3 dimes, 1 nickel');
+  });
+
+  it('reads US $1 bills, and only the currency’s own bill values', () => {
+    expect(formatCoinCountForScreenReader({ quarter: 1 }, 'USD', { '1': 3, '100': 1 })).toBe(
+      '1 $100 bill, 3 $1 bills, 1 quarter',
+    );
+    // There is no Canadian $1 bill.
+    expect(formatCoinCountForScreenReader({}, 'CAD', { '1': 2, '5': 0, '10': 1 } as never)).toBe(
+      '1 $10 bill',
+    );
+  });
 });

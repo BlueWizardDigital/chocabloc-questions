@@ -1,10 +1,12 @@
 import type {
   AnswerValue,
+  BillValue,
   CADCoinName,
   Currency,
   QuestionFormat,
   USDCoinName,
 } from '../types';
+import { CAD_BILL_VALUES, USD_BILL_VALUES } from './money-bills';
 
 export type CurrencyFormatOptions = {
   currency?: Currency;
@@ -71,12 +73,24 @@ const COIN_LABELS: Readonly<Record<USDCoinName | CADCoinName, { one: string; man
   toonie: { one: 'toonie', many: 'toonies' },
 };
 
+// Bills read before the coins, biggest first (Trello 476).
+const CAD_BILLS_DESC: readonly BillValue[] = [...CAD_BILL_VALUES].reverse();
+const USD_BILLS_DESC: readonly BillValue[] = [...USD_BILL_VALUES].reverse();
+
 export function formatCoinCountForScreenReader(
   coins: Partial<Record<USDCoinName | CADCoinName, number>>,
   currency: Currency,
+  bills?: Partial<Record<BillValue, number>>,
 ): string {
   const order = currency === 'USD' ? USD_ORDER : CAD_ORDER;
   const parts: string[] = [];
+  if (bills) {
+    for (const value of currency === 'USD' ? USD_BILLS_DESC : CAD_BILLS_DESC) {
+      const count = bills[value];
+      if (typeof count !== 'number' || count <= 0) continue;
+      parts.push(`${count} $${value} ${count === 1 ? 'bill' : 'bills'}`);
+    }
+  }
   for (const key of order) {
     const count = coins[key];
     if (typeof count !== 'number' || count <= 0) continue;

@@ -1,18 +1,24 @@
 import type {
+  BillValue,
   CADCoinName,
   Choice,
+  Currency,
   MoneyContent,
   MoneyQuestion,
   TextOnlyQuestion,
   USDCoinName,
 } from '../types';
+import { NormalizeError } from '../types';
 import { syncChoicePad, handlePick } from './shared-pad';
 import { formatCoinCountForScreenReader } from '../helpers/formatters';
-import { coinPictureCss } from './coin-picture-css';
+import { CAD_BILL_VALUES, USD_BILL_VALUES, cleanBills, moneyCurrency } from '../helpers/money-bills';
+import { billPictureCss, coinPictureCss } from './coin-picture-css';
 import './ChocaChoicePad';
 
 // The canvas carries `currency="cad|usd"`; without it only the old names apply.
-const COIN_PICTURE_CSS = coinPictureCss('coin', '[part="canvas"][currency="{cur}"]');
+const CANVAS_SCOPE = '[part="canvas"][currency="{cur}"]';
+const COIN_PICTURE_CSS = coinPictureCss('coin', CANVAS_SCOPE);
+const BILL_PICTURE_CSS = billPictureCss(CANVAS_SCOPE);
 
 const TEMPLATE = `
   <style>
@@ -89,6 +95,65 @@ const TEMPLATE = `
     [part~="coin-nickel"]  { --cq-coin-px: var(--cq-coin-nickel-size, 43px); }
     [part~="coin-penny"]   { --cq-coin-px: var(--cq-coin-penny-size, 43px); }
     ${COIN_PICTURE_CSS}
+    /* Bills (Trello 476): one fanned pile per kind above the coins, piles side by side. */
+    [part="bill-piles"] {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 10px 14px;
+      max-width: 100%;
+      margin-bottom: 4px;
+    }
+    [part~="bill-pile"] {
+      display: grid;
+      flex: 0 0 auto;
+    }
+    /* A pile's bills share one grid cell, so the pile grows to hold them all. Each bill
+       sits --_cq-fan steps right and down from the top one; a step is 0.1 of the bill
+       width across and 0.08 down (11.2px and 8.96px at 112px), so at least 8px of every
+       lower bill shows, and the step scales with --cq-bill-width. */
+    [part~="bill"] {
+      --_cq-bw: var(--cq-bill-width, 112px);
+      grid-area: 1 / 1;
+      position: relative;
+      box-sizing: border-box;
+      width: var(--_cq-bw);
+      height: calc(var(--_cq-bw) * 235 / 512);
+      margin: calc(var(--_cq-bw) * 0.08 * var(--_cq-fan, 0)) 0 0
+        calc(var(--_cq-bw) * 0.1 * var(--_cq-fan, 0));
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+    [part="canvas"][currency="usd"] [part~="bill"] { height: calc(var(--_cq-bw) * 218 / 512); }
+    .bill-card {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      visibility: hidden;
+    }
+    [part="bill-label"] {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      visibility: visible;
+      background: #eaf4e4;
+      border: 1.5px solid #5f7f52;
+      border-radius: 6px;
+      color: #24401b;
+      font-weight: 700;
+      font-size: calc(var(--_cq-bw) * 0.2);
+      line-height: 1;
+    }
+    ${BILL_PICTURE_CSS}
   </style>
   <div part="container" role="group" tabindex="-1">
     <div part="prompt"></div>
@@ -115,6 +180,33 @@ type CoinPileQuestion = MoneyQuestion | TextOnlyQuestion;
 
 function coinContent(q: CoinPileQuestion): MoneyContent | undefined {
   return q.format === 'money' ? q.content : q.content.coinScene;
+}
+
+// The currency to draw in, allow-listed. A host may set raw content straight on the
+// element, so a money question applies the one currency rule (content.currency, else
+// the -CAD/-USD skill id); a coin scene keeps its own currency only, as before.
+function drawCurrency(q: CoinPileQuestion): Currency | null {
+  if (q.format === 'text') {
+    const c = coinContent(q)?.currency;
+    return c === 'USD' || c === 'CAD' ? c : null;
+  }
+  const ids: unknown = q.skillIds;
+  const skillIds = Array.isArray(ids) ? ids.filter((s): s is string => typeof s === 'string') : [];
+  try {
+    return moneyCurrency(q.content, skillIds);
+  } catch (e) {
+    if (e instanceof NormalizeError) return null;
+    throw e;
+  }
+}
+
+// Bills pass the element's own check (spec § 4.1) even when the normalizer was skipped.
+function drawBills(q: CoinPileQuestion, cur: Currency | null): Partial<Record<BillValue, number>> | undefined {
+  // A coin scene never draws bills.
+  if (q.format !== 'money' || !cur) return undefined;
+  const content: unknown = q.content;
+  if (typeof content !== 'object' || content === null) return undefined;
+  return cleanBills((content as Record<string, unknown>)['bills'], cur);
 }
 
 export class ChocaCoinPile extends HTMLElement {
@@ -193,9 +285,16 @@ export class ChocaCoinPile extends HTMLElement {
   private _render(): void {
     if (!this._question) return;
     this._renderPrompt();
+    // Clear the canvas once, then bills, then coins: each step only appends.
+    this._canvas.replaceChildren();
+    const cur = drawCurrency(this._question);
+    if (cur) this._canvas.setAttribute('currency', cur === 'USD' ? 'usd' : 'cad');
+    else this._canvas.removeAttribute('currency');
+    const bills = drawBills(this._question, cur);
+    if (cur && bills) this._renderBills(cur, bills);
     this._renderCoins();
     this._renderChoices();
-    this._renderLiveRegion();
+    this._renderLiveRegion(cur, bills);
     this._renderAria();
     this._renderedAt = performance.now();
     this.dispatchEvent(
@@ -212,6 +311,38 @@ export class ChocaCoinPile extends HTMLElement {
     this._promptEl.textContent = this._prompt;
   }
 
+  // One pile per bill kind, biggest first. `bills` is already allow-listed (drawBills).
+  private _renderBills(cur: Currency, bills: Partial<Record<BillValue, number>>): void {
+    const values: readonly BillValue[] = cur === 'USD' ? USD_BILL_VALUES : CAD_BILL_VALUES;
+    const piles = document.createElement('div');
+    piles.setAttribute('part', 'bill-piles');
+    for (let k = values.length - 1; k >= 0; k--) {
+      const value = values[k] as BillValue;
+      const count = bills[value] ?? 0;
+      if (count <= 0) continue;
+      const pile = document.createElement('div');
+      pile.setAttribute('part', `bill-pile bill-pile-${value}`);
+      for (let i = 0; i < count; i++) {
+        const bill = document.createElement('span');
+        bill.setAttribute('part', `bill bill-${value}`);
+        bill.setAttribute('role', 'img');
+        bill.setAttribute('aria-label', `$${value} bill`);
+        // Later bills paint on top, so the first sits furthest right and down.
+        bill.style.setProperty('--_cq-fan', String(count - 1 - i));
+        const card = document.createElement('span');
+        card.className = 'bill-card';
+        const label = document.createElement('span');
+        label.setAttribute('part', 'bill-label');
+        label.textContent = `$${value}`;
+        card.appendChild(label);
+        bill.appendChild(card);
+        pile.appendChild(bill);
+      }
+      piles.appendChild(pile);
+    }
+    this._canvas.appendChild(piles);
+  }
+
   private _renderCoins(): void {
     if (!this._question) return;
     const content = coinContent(this._question);
@@ -220,10 +351,6 @@ export class ChocaCoinPile extends HTMLElement {
     // In a scene (text question) the coin names are often the answer, so
     // label coins generically for assistive tech.
     const isScene = this._question.format === 'text';
-    this._canvas.replaceChildren();
-    const cur = content.currency === 'USD' ? 'usd' : content.currency === 'CAD' ? 'cad' : null;
-    if (cur) this._canvas.setAttribute('currency', cur);
-    else this._canvas.removeAttribute('currency');
     for (const name of COIN_ORDER) {
       const count = coins[name] ?? 0;
       if (count <= 0) continue;
@@ -250,7 +377,10 @@ export class ChocaCoinPile extends HTMLElement {
     syncChoicePad(this._question, this._defaultPad, this);
   }
 
-  private _renderLiveRegion(): void {
+  private _renderLiveRegion(
+    cur: Currency | null,
+    bills: Partial<Record<BillValue, number>> | undefined,
+  ): void {
     if (!this._question) return;
     const content = coinContent(this._question);
     if (!content) return;
@@ -260,7 +390,8 @@ export class ChocaCoinPile extends HTMLElement {
       const n = Object.values(coins).reduce((sum, c) => sum + (c ?? 0), 0);
       text = `${n} ${n === 1 ? 'coin' : 'coins'} shown`;
     } else {
-      text = formatCoinCountForScreenReader(coins, content.currency);
+      // Bills first, biggest first; the same bills that were drawn.
+      text = formatCoinCountForScreenReader(coins, cur ?? content.currency, bills);
     }
     // R2.8: textContent only
     this._liveRegion.textContent = text;
