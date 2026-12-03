@@ -38,6 +38,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   after an answer, used to close the whiteboard. It now stays, with the work in it, until the next question.
 - **Setting the same question again keeps the work** (Trello 512): tools are closed and emptied only when the question's
   id or text changes, and the `toolsUsed` note on an answer follows the same rule.
+- **Blank questions in production builds** (Trello 512): `package.json`'s `sideEffects` missed two built files, so a page's
+  bundler dropped them and `<choca-toolbar>`, `<choca-answer-input>`, `<choca-table-question>`, `<choca-pattern-question>`
+  and `<choca-number-line-question>` were never defined. `npm run ci` now checks the list.
 
 ## [0.7.0-beta.8] — 2026-11-12
 

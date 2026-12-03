@@ -85,7 +85,7 @@ Wording rules in `parser.ts` (Trello 450):
 
 ### Tree-shaking
 
-`package.json` declares `sideEffects` so consumer bundlers can tree-shake pure-logic imports. `helpers-only` and `index` are side-effect-free; `full`, the `elements/*` bundles, `bridge`, and `host` are listed as side-effectful (`elements/*` call `customElements.define()`; `bridge`/`host` set up the host channel at load). If a new entry point is added that registers custom elements, it must be added to the `sideEffects` array. Verify with `node tests/tree-shake-test.mjs` — it builds a helpers-only import and asserts no Web Component code leaks.
+`package.json` declares `sideEffects` so consumer bundlers can tree-shake pure-logic imports. `helpers-only` and `index` are side-effect-free; `full`, the `elements/*` bundles, `bridge`, and `host` are listed as side-effectful (`elements/*` call `customElements.define()`; `bridge`/`host` set up the host channel at load). A built file that registers an element must be listed there, or a consumer's bundler drops it and the element is never defined. `node tests/side-effects-test.mjs` (in `npm run ci`) fails when one is missing. Verify tree-shaking with `node tests/tree-shake-test.mjs` — it builds a helpers-only import and asserts no Web Component code leaks.
 
 ### Public surface
 
