@@ -48,7 +48,8 @@ export class ChocaWhiteboard extends HTMLElement {
   get activeTool(): string { return this._tool; }
   get strokeCount(): number { return this._strokes.length; }
   get hasMathTemplate(): boolean { return this._mathLayout !== null; }
-  clear(): void { this._strokes = []; this._current = null; this._redraw(); this._pad?.clear(); }
+  /** Empties the drawing and the pad, and goes back to Stack it if there are tabs. */
+  clear(): void { this._strokes = []; this._current = null; this._redraw(); this._pad?.clear(); this._select('stack'); }
 
   setMathExpression(expr: string): void {
     try {

@@ -86,7 +86,7 @@ describe('<choca-stack-pad>', () => {
   it('fills a division row from the right and highlights all of it', async () => {
     const pad = await mount(DIV);
     tap(pad, '[data-group="t1"]');
-    expect($$(pad, '[data-group="t1"][aria-current="true"]').length).to.equal(2);
+    expect($$(pad, '[data-group="t1"].active').length).to.equal(2);
     keys(pad, '2');
     expect(box(pad, 't1')).to.equal('|2');
     keys(pad, '4');
@@ -150,6 +150,21 @@ describe('<choca-stack-pad>', () => {
     expect(ones.getAttribute('aria-label')).to.equal('Answer, ones, empty');
     keys(pad, '1');
     expect(ones.getAttribute('aria-label')).to.equal('Answer, ones, 1');
+  });
+
+  it('names each box of a division row by its place, and marks one as the current one', async () => {
+    const pad = await mount(DIV);
+    tap(pad, '[data-group="t1"]');
+    keys(pad, '2');
+    const row = $$(pad, '[data-group="t1"]');
+    expect(row.map((b) => b.getAttribute('aria-label'))).to.deep.equal([
+      'Step 2, times, tens digit, empty',
+      'Step 2, times, ones digit, 2',
+    ]);
+    expect(row.map((b) => b.getAttribute('aria-current'))).to.deep.equal([null, 'true']);
+    expect(row.map((b) => b.tabIndex)).to.deep.equal([-1, 0]);
+    const single = $(pad, '[data-group="t0"]').getAttribute('aria-label');
+    expect(single, 'a row of one box').to.equal('Step 1, times, empty');
   });
 
   it('keeps the work when the same sum is set again, and starts clean on a new one', async () => {
@@ -327,6 +342,15 @@ describe('<choca-stack-pad>', () => {
       expect(box(pad, 'a4'), 'the work stays').to.equal('1');
     });
 
+    it('keeps the columns at least 35 px wide beside the keys', async () => {
+      const pad = await mount('12345 + 98765', 560);
+      const panel = $(pad, '[part="sp-panel"]');
+      expect(panel.classList.contains('narrow')).to.equal(false);
+      expect(panel.scrollWidth).to.be.at.most(panel.clientWidth);
+      for (const slot of $$(pad, '.slot'))
+        expect(slot.getBoundingClientRect().width).to.be.at.least(35);
+    });
+
     it('uses the full column width when there is room', async () => {
       const pad = await mount(ADD, 900);
       expect($(pad, '.slot').getBoundingClientRect().width).to.equal(54);
@@ -500,6 +524,16 @@ describe('<choca-stack-pad>', () => {
         expect([box(pad, 'a4'), current(pad)]).to.deep.equal(['3', ['a3']]);
       });
 
+      it('and an arrow key from a carry box keeps the way back', async () => {
+        const pad = await writing(ADD);
+        tap(pad, '[data-group="c3"]');
+        scrawl(pad, 1);
+        type(pad, 'ArrowLeft');
+        expect([box(pad, 'c3'), current(pad)]).to.deep.equal(['1', ['c2']]);
+        button(pad, 'Next').click();
+        expect(current(pad)).to.deep.equal(['a4']);
+      });
+
       it('when Next is pressed and the next number is written at once', async () => {
         const pad = await writing(DIV);
         tap(pad, '[data-group="t1"]');
@@ -542,6 +576,18 @@ describe('<choca-stack-pad>', () => {
         await arrive();
         expect([box(pad, 't1'), box(pad, 's1')]).to.deep.equal(['|6', '|2']);
         expect(current(pad), 'the highlight stays where the child put it').to.deep.equal(['q0']);
+      });
+
+      it('a digit written after a typed one joins it', async () => {
+        const [pad, arrive] = await writingEarly(DIV);
+        tap(pad, '[data-mode="tap"]');
+        tap(pad, '[data-group="t1"]');
+        keys(pad, '1');
+        tap(pad, '[data-mode="write"]');
+        scrawl(pad, 3);
+        button(pad, 'Next').click();
+        await arrive();
+        expect([box(pad, 't1'), current(pad)]).to.deep.equal(['1|3', ['s1']]);
       });
 
       it('a tap, a typed digit or going back to Tap leaves the number its box', async () => {

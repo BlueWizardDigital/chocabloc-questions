@@ -57,6 +57,10 @@ function buildFallback(): { fragment: DocumentFragment; promptEl: HTMLElement } 
 }
 
 export class ChocablocQuestion extends HTMLElement {
+  /** Loads the whiteboard, when its button is pressed. A page or test can replace it. */
+  static loadWhiteboard: () => Promise<{ ChocaWhiteboard: CustomElementConstructor }> = () =>
+    import('./ChocaWhiteboard');
+
   private _shadow: ShadowRoot;
   private _question: NormalizedQuestion | null = null;
   private _questionKey = '';
@@ -291,11 +295,21 @@ export class ChocablocQuestion extends HTMLElement {
 
   private async _openPanel(tool: ToolName): Promise<void> {
     if (tool === 'whiteboard' && !this._toolPanels.has(tool)) {
-      const { ChocaWhiteboard } = await import('./ChocaWhiteboard');
-      if (!customElements.get('choca-whiteboard')) {
-        customElements.define('choca-whiteboard', ChocaWhiteboard);
+      const loaded = await ChocablocQuestion.loadWhiteboard().catch(() => null);
+      if (loaded) {
+        if (!customElements.get('choca-whiteboard')) {
+          customElements.define('choca-whiteboard', loaded.ChocaWhiteboard);
+        }
+        if (!this._toolPanels.has(tool)) this._toolPanels.set(tool, document.createElement('choca-whiteboard'));
+      } else {
+        // shortcut: Chrome remembers a failed download until the page reloads, so there the
+        // next press fails too; revisit if kids hit it.
+        console.warn('[chocabloc-question] The whiteboard could not load. Pressing its button tries again.');
+        this._toolsUsed.delete(tool);
+        const open = this._toolbar!.activeTools;
+        open.delete(tool);
+        this._toolbar!.activeTools = open;
       }
-      if (!this._toolPanels.has(tool)) this._toolPanels.set(tool, document.createElement('choca-whiteboard'));
     }
     this._showOpenPanels();
   }

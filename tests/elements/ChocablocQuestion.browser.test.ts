@@ -496,6 +496,36 @@ describe('<chocabloc-question> open tools', () => {
     expect(isShown(board(el))).to.equal(false);
   });
 
+  it('a whiteboard that can\'t load lets its button go, and pressing again tries again', async () => {
+    const Ctor = customElements.get('chocabloc-question') as unknown as { loadWhiteboard: () => Promise<unknown> };
+    const realLoad = Ctor.loadWhiteboard;
+    const realWarn = console.warn;
+    const warns: unknown[] = [];
+    console.warn = (w: unknown) => warns.push(w);
+    Ctor.loadWhiteboard = () => Promise.reject(new Error('offline'));
+    try {
+      const el = mount('<chocabloc-question whiteboard></chocabloc-question>') as QuestionEl;
+      el.question = textQ('A', '3 + 5');
+      toolButton(el).click();
+      await settle();
+      expect(toolButton(el).getAttribute('aria-pressed')).to.equal('false');
+      expect(el.shadowRoot!.querySelector('[part="tool-panels"]')!.childElementCount).to.equal(0);
+      expect(warns).to.have.length(1);
+      let detail: { questionId?: string; toolsUsed?: string[] } = {};
+      el.addEventListener('answered', (e) => { detail = (e as CustomEvent).detail; });
+      el.shadowRoot!.querySelector('choca-choice-pad')!.shadowRoot!.querySelector('button')!.click();
+      await settle();
+      expect([detail.questionId, detail.toolsUsed], 'it was never used').to.deep.equal(['A', undefined]);
+      Ctor.loadWhiteboard = realLoad;
+      await openBoard(el);
+      expect(toolButton(el).getAttribute('aria-pressed')).to.equal('true');
+      expect(warns).to.have.length(1);
+    } finally {
+      Ctor.loadWhiteboard = realLoad;
+      console.warn = realWarn;
+    }
+  });
+
   it('turning the whiteboard off hides it, and the question stays', async () => {
     const { el, wb } = await mountOpen(textQ('A', '3 + 5'));
     el.removeAttribute('whiteboard');
@@ -556,6 +586,20 @@ describe('<chocabloc-question> Stack it', () => {
     expect(wb.hasMathTemplate).to.equal(false);
     wb.shadowRoot!.querySelector<HTMLElement>('[data-tab="draw"]')!.click();
     expect(isShown(wb.shadowRoot!.querySelector('[data-tool="math"]'))).to.equal(false);
+  });
+
+  it('the same sum in a new question opens on Stack it again', async () => {
+    const el = mountAt(1200, 'whiteboard stack-pad', bankRow('47 + 36 = ?'));
+    const wb = await openBoard(el);
+    await until(() => isShown(pad(wb)));
+    const pressed = () => wb.shadowRoot!.querySelector('[part="wb-tab"][aria-pressed="true"]')!.textContent;
+    wb.shadowRoot!.querySelector<HTMLElement>('[data-tab="draw"]')!.click();
+    toolButton(el).click();
+    await openBoard(el);
+    expect(pressed(), 'same question: where the child left it').to.equal('Draw');
+    el.question = bankRow('47 + 36 = ?', 'q2');
+    await openBoard(el);
+    expect([pressed(), isShown(pad(wb))]).to.deep.equal(['Stack it', true]);
   });
 
   it('a number written in the last question never lands in this one', async () => {

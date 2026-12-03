@@ -433,6 +433,7 @@ if (stackSum(question.questionText)) {
 - **Give it the question's own text.** Never build the sum from a story problem's numbers: that tells the kid which operation to use.
 - **`clear()`** empties every box. Setting the same sum again keeps the work; a new sum starts clean.
 - **`handwriting`** (boolean attribute, off by default) adds a Tap/Write switch. See "Writing numbers" below.
+- **Borrowing:** after a 1 in a borrow box, press Next or tap the next box.
 - **Keyboard:** digits fill, Enter is Next, Backspace erases, arrow keys move. While the pad has focus, the page doesn't hear those keys.
 - **Width:** it fits from 288 px. From 560 px the number keys sit beside the boxes.
 - **Font:** it asks for Fredoka and Nunito, which your page loads. Without them it uses the system font.
@@ -462,9 +463,11 @@ slot.append(writer);
 ### The whiteboard's Stack it tab
 
 `<choca-whiteboard stack-pad>` shows two tabs, **Stack it** and **Draw**, when the whiteboard's `math-expression`
-is a sum `stackSum` accepts. It opens on Stack it, and switching tabs keeps the work in both. `clear()` empties both.
+is a sum `stackSum` accepts. It opens on Stack it, and switching tabs keeps the work in both. `clear()` empties both
+and goes back to Stack it.
 
 - **`stack-pad`** (boolean) turns the tab on. Without it the whiteboard is exactly what it was, `choca-whiteboard-math-error` events included. It is off by default so a game that updates the library doesn't change.
+- **Story problems:** the pad is only safe when the text it gets is the sum the child already sees, such as `9970 + 13711 = ?`. Never build the sum from a story problem's hidden numbers (`operands`): that tells the child which operation to use. If your game gives the whiteboard a sum itself, set `math-expression` from the question's own text, and only when `stackSum(text)` accepts it. The library's story-problem example, `examples/vanilla-html/word-problems.html`, builds the sum from `operands`, so don't copy that into a page that sets `stack-pad`.
 - **`handwriting`** (boolean) is passed on to the pad.
 - With `stack-pad` and a sum the pad can't do (such as `5 + 7`), there are no tabs. If the pad can't load, the whiteboard stays on Draw and logs one `console.warn`.
 - On the Draw tab the Math template button works as before, for + and −.
@@ -478,8 +481,7 @@ gets the Stack it tab. It reads the question's own text, so a story problem gets
 - **`handwriting`** (boolean) is passed on to the whiteboard.
 - **`tool-labels`** (boolean) shows the word "Whiteboard" beside the icon, in a button 44 px tall.
 - An open tool, and the work in it, stays until the question's id or text changes.
-
-**Story problems.** The pad is only safe when the text it gets is the sum the child already sees, such as `9970 + 13711 = ?`. Never build the sum from a story problem's hidden numbers (`operands`): that tells the child which operation to use. If your game gives the whiteboard a sum itself, set `math-expression` from the question's own text, and only when `stackSum(text)` accepts it. The library's story-problem example, `examples/vanilla-html/word-problems.html`, builds the sum from `operands`, so don't copy that into a page that sets `stack-pad`.
+- If the whiteboard can't load, its button goes back to not pressed and there is one `console.warn`.
 
 ## Supported formats
 

@@ -1,5 +1,11 @@
 import { stackSum } from '../helpers/stack-sum';
-import { buildLayout, type PadCell, type PadLayout, type PadRow } from '../stack-pad/layout';
+import {
+  buildLayout,
+  placeName,
+  type PadCell,
+  type PadLayout,
+  type PadRow,
+} from '../stack-pad/layout';
 import {
   bringDown,
   erase,
@@ -293,13 +299,13 @@ export class ChocaStackPad extends HTMLElement {
   /** The reader is still loading: the number keeps its box, and the highlight moves on. */
   // shortcut: a stray dot moves it on too, revisit if the kid test shows a slow first load.
   private _placeLater(number: Promise<string | null>): void {
-    const box = this._state.active;
+    const { active: box, fresh } = this._state; // fresh: whether it replaces what is there
     const old = this._state.values[box];
     this._late[box] = number;
     void number.then((value) => {
       // Not over anything newer, and not after Start over or a new sum.
       if (this._late[box] !== number || this._state.values[box] !== old) return;
-      const filled = write(this._layout, select(this._layout, this._state, box), value ?? '');
+      const filled = write(this._layout, { ...this._state, active: box, fresh }, value ?? '');
       if (filled) this._set({ ...this._state, values: filled.values });
     });
     this._set(next(this._layout, this._state));
@@ -344,10 +350,11 @@ export class ChocaStackPad extends HTMLElement {
       const { label, hint = '' } = groups[cell.group]!;
       const isActive = cell.group === active;
       el.classList.toggle('active', isActive);
-      if (isActive) el.setAttribute('aria-current', 'true');
-      else el.removeAttribute('aria-current');
       // One Tab stop for all the boxes. Arrow keys move between them.
-      el.tabIndex = isActive && !(cell.kind === 'box' && cell.place) ? 0 : -1;
+      const isStop = isActive && !(cell.kind === 'box' && cell.place);
+      el.tabIndex = isStop ? 0 : -1;
+      if (isStop) el.setAttribute('aria-current', 'true');
+      else el.removeAttribute('aria-current');
       if (cell.kind === 'drop') {
         el.classList.toggle('dropped', !!value);
         el.setAttribute(
@@ -356,11 +363,12 @@ export class ChocaStackPad extends HTMLElement {
         );
         text.data = value;
       } else {
+        const isSplit = split.has(cell.group);
+        const shown = isSplit ? value.charAt(value.length - 1 - cell.place) : value;
+        const name = isSplit ? `${label}, ${placeName(cell.place)} digit` : label;
         el.classList.toggle('hint', !value && !!hint);
-        el.setAttribute('aria-label', `${label}, ${value || 'empty'}`);
-        text.data = split.has(cell.group)
-          ? value.charAt(value.length - 1 - cell.place)
-          : value || hint;
+        el.setAttribute('aria-label', `${name}, ${shown || 'empty'}`);
+        text.data = shown || hint;
       }
     }
   }
@@ -409,10 +417,11 @@ export class ChocaStackPad extends HTMLElement {
     const l = this._layout;
     if (e.key === 'Backspace' || e.key === 'Delete') this._erase();
     else if (e.key.startsWith('Arrow')) {
-      const { active } = this._state; // the box on screen, before a number in the square fills it
+      // From the box on screen, before a number in the square fills it.
+      const { active, returnTo } = this._state;
       this._settle();
       const dir = e.key.slice(5).toLowerCase() as 'left' | 'right' | 'up' | 'down';
-      this._set(move(l, { ...this._state, active }, dir));
+      this._set(move(l, { ...this._state, active, returnTo }, dir));
     } else if (!e.repeat) {
       // A held key is one digit.
       if (e.key === 'Enter') this._next();

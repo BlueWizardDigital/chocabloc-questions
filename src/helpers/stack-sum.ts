@@ -8,6 +8,8 @@ export interface StackSum {
   b: string;
 }
 
+/** A whole number with no extra zeros in front. */
+const WHOLE = /^(0|[1-9]\d*)$/;
 const MAX_ADD_DIGITS = 5;
 const MAX_MUL_LONG = 3;
 const MAX_MUL_SHORT = 2;
@@ -44,7 +46,7 @@ export function stackSum(text: string): StackSum | null {
 
 function sized(sum: StackSum): StackSum | null {
   const { op, a, b } = sum;
-  if (!/^\d+$/.test(a) || !/^\d+$/.test(b)) return null; // whole numbers only
+  if (!WHOLE.test(a) || !WHOLE.test(b)) return null;
   if (Math.max(a.length, b.length) < 2) return null; // one number needs two digits
 
   if (op === '+') {

@@ -41,7 +41,7 @@ export interface PadLayout {
 }
 
 const PLACES = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands'];
-const placeName = (fromRight: number): string => PLACES[fromRight] ?? `place ${fromRight}`;
+export const placeName = (fromRight: number): string => PLACES[fromRight] ?? `place ${fromRight}`;
 const MINUS = '−';
 
 /** Builds the rows and groups from the two numbers only. It never works out the answer. */
