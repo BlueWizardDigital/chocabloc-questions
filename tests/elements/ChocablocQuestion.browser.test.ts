@@ -544,6 +544,19 @@ describe('<chocabloc-question> Stack it', () => {
     expect(wb.hasMathTemplate).to.equal(false);
   });
 
+  it('the last question\'s sum is gone from the Draw tab', async () => {
+    const el = mountAt(1200, 'whiteboard stack-pad', bankRow('47 + 36 = ?'));
+    const wb = await openBoard(el);
+    await until(() => isShown(pad(wb)));
+    expect(wb.hasMathTemplate).to.equal(true);
+    el.question = bankRow('847 ÷ 6 = ?', 'q2');
+    await openBoard(el);
+    await until(() => isShown(pad(wb)));
+    expect(wb.hasMathTemplate).to.equal(false);
+    wb.shadowRoot!.querySelector<HTMLElement>('[data-tab="draw"]')!.click();
+    expect(isShown(wb.shadowRoot!.querySelector('[data-tool="math"]'))).to.equal(false);
+  });
+
   it('a story problem gets no pad', async () => {
     const el = mountAt(1200, 'whiteboard stack-pad', bankRow('Six friends share 847 stickers. How many each?'));
     const wb = await openBoard(el);

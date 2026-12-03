@@ -94,6 +94,10 @@ export class ChocaWhiteboard extends HTMLElement {
   clearMathTemplate(): void {
     this._run++;
     this._dropStack();
+    this._dropTemplate();
+  }
+
+  private _dropTemplate(): void {
     this._mathLayout = null;
     this._mathVisible = false;
     this._mathBtn.style.display = 'none';
@@ -120,7 +124,9 @@ export class ChocaWhiteboard extends HTMLElement {
     }
   }
 
+  /** `failReason` is set for a sum the Draw tab can't lay out (× and ÷). */
   private _openStack(expr: string, run: number, failReason?: string): void {
+    if (failReason) this._dropTemplate(); // an earlier sum's columns
     const show = (): void => {
       const fresh = !this._tabs || this._stackExpr !== expr;
       this._stackExpr = expr;
