@@ -70,19 +70,19 @@ describe('buildLayout', () => {
       'rem',
     ]);
     expect(L('147 ÷ 6').order[0]).toBe('q1'); // 14 is the first number 6 goes into
-    expect(L('847 ÷ 6').groups['t1']).toMatchObject({ places: 2, advanceAt: 2 });
-    expect(L('847 ÷ 6').groups['s1']).toMatchObject({ places: 2, advanceAt: 1 });
+    expect(L('847 ÷ 6').groups['t1']).toMatchObject({ max: 2, advanceAt: 2 });
+    expect(L('847 ÷ 6').groups['s1']).toMatchObject({ max: 2, advanceAt: 1 });
     expect(L('999 ÷ 12').groups['rem']!.max).toBe(2);
   });
 
   it('starts the first step one digit later when the divisor needs more', () => {
     const l = L('125 ÷ 12'); // 12 goes into 12: p = 2
     expect(l.order.slice(0, 4)).toEqual(['q1', 't1', 's1', 'd2']);
-    expect(l.groups['t1']).toMatchObject({ places: 2, advanceAt: 2 });
-    expect(l.groups['s1']).toMatchObject({ places: 2, advanceAt: 2 });
+    expect(l.groups['t1']).toMatchObject({ max: 2, advanceAt: 2 });
+    expect(l.groups['s1']).toMatchObject({ max: 2, advanceAt: 2 });
     const l2 = L('135 ÷ 24'); // 13 < 24, so 135: p = 3
     expect(l2.order).toEqual(['q2', 't2', 's2', 'rem']);
-    expect(l2.groups['t2']).toMatchObject({ places: 3 });
+    expect(l2.groups['t2']).toMatchObject({ max: 3 });
   });
 
   it('puts a one-digit box in the ones place of a row', () => {

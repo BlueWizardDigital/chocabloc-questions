@@ -61,6 +61,9 @@ export class ChocablocQuestion extends HTMLElement {
   static loadWhiteboard: () => Promise<{ ChocaWhiteboard: CustomElementConstructor }> = () =>
     import('./ChocaWhiteboard');
 
+  /** Loads the Stack it pad beside the whiteboard, so the first press opens on it. A page or test can replace it. */
+  static loadStackPad: () => Promise<unknown> = () => import('./ChocaStackPad');
+
   private _shadow: ShadowRoot;
   private _question: NormalizedQuestion | null = null;
   private _questionKey = '';
@@ -295,7 +298,12 @@ export class ChocablocQuestion extends HTMLElement {
 
   private async _openPanel(tool: ToolName): Promise<void> {
     if (tool === 'whiteboard' && !this._toolPanels.has(tool)) {
+      // Both files load at once. A pad that fails to load leaves the whiteboard on Draw.
+      const q = this._question;
+      const wantPad = this._box && this.hasAttribute('stack-pad') && q?.format === 'text' && !!stackSum(q.content.stem);
+      const pad = wantPad ? ChocablocQuestion.loadStackPad().catch(() => null) : null;
       const loaded = await ChocablocQuestion.loadWhiteboard().catch(() => null);
+      await pad;
       if (loaded) {
         if (!customElements.get('choca-whiteboard')) {
           customElements.define('choca-whiteboard', loaded.ChocaWhiteboard);

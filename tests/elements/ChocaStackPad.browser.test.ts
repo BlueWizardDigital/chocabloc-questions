@@ -10,7 +10,10 @@ const MUL = '47 × 36';
 const DIV = '847 ÷ 6';
 
 const cleanups: (() => void)[] = [];
-afterEach(() => cleanups.splice(0).forEach((fn) => fn()));
+afterEach(() => {
+  cleanups.splice(0).forEach((fn) => fn());
+  ChocaStackPad.mode = 'tap'; // the choice lives as long as the page
+});
 
 async function mount(sum: string, width = 620, handwriting = false): Promise<ChocaStackPad> {
   const holder = document.createElement('div');
@@ -432,6 +435,29 @@ describe('<choca-stack-pad>', () => {
       expect($(pad, '[data-mode]')).to.equal(null);
     });
 
+    it('remembers Write for the next pad, in memory only, and only with handwriting', async () => {
+      const first = await mount(ADD, 620, true);
+      tap(first, '[data-mode="write"]');
+      first.remove();
+      const next = await mount(SUB, 620, true);
+      expect(mode(next), 'a new pad on a new question').to.equal('write');
+      expect(writer(next)).to.not.equal(null);
+      const plain = await mount(ADD);
+      expect($(plain, '[data-mode]'), 'no handwriting, no switch').to.equal(null);
+      expect($(plain, '[data-key="1"]'), 'and always Tap').to.not.equal(null);
+      tap(next, '[data-mode="tap"]');
+      expect(mode(await mount(SUB, 620, true)), 'picking Tap is remembered too').to.equal('tap');
+      expect(Object.keys(localStorage).concat(Object.keys(sessionStorage))).to.not.include('stack-pad');
+    });
+
+    it('an unavailable reader makes the remembered choice Tap', async () => {
+      const first = await mount(ADD, 620, true);
+      tap(first, '[data-mode="write"]');
+      writer(first).dispatchEvent(new CustomEvent('number-unavailable'));
+      expect(mode(first)).to.equal('tap');
+      expect(mode(await mount(SUB, 620, true))).to.equal('tap');
+    });
+
     it('a written number goes in the highlighted box', async () => {
       const pad = await writing(ADD);
       expect([mode(pad), $(pad, '[data-key="1"]')]).to.deep.equal(['write', null]);
@@ -711,6 +737,7 @@ describe('<choca-stack-pad>', () => {
       tap(pad, '[data-mode="write"]');
       expect([mode(pad), said(pad)], 'the child can try again').to.deep.equal(['write', '']);
 
+      ChocaStackPad.mode = 'tap'; // the retry above remembered Write
       ChocaStackPad.loadWriter = () => Promise.reject(new Error('offline'));
       const offline = await mount(ADD, 620, true);
       tap(offline, '[data-mode="write"]');

@@ -12,6 +12,10 @@ const COLORS: readonly { hex: string; name: string }[] = [
 ];
 const WIDTHS = [2, 4, 8];
 
+/** Whether the Draw tab can lay the sum out: only + and - go in columns. */
+const drawable = (layout: MathLayout | null): boolean =>
+  !!layout && layout.kind === 'stacked' && (layout.operator === '+' || layout.operator === '-');
+
 export class ChocaWhiteboard extends HTMLElement {
   static observedAttributes = ['math-expression', 'stack-pad', 'handwriting'];
 
@@ -60,7 +64,7 @@ export class ChocaWhiteboard extends HTMLElement {
         return;
       }
       const layout = parseMathExpression(expr);
-      const onCanvas = !!layout && layout.kind === 'stacked' && (layout.operator === '+' || layout.operator === '-');
+      const onCanvas = drawable(layout);
       const wantPad = this.hasAttribute('stack-pad') && !!stackSum(expr);
       if (!onCanvas && wantPad) {
         // The pad takes this sum. Only if it can't load is it unsupported, as it always was.
@@ -116,8 +120,7 @@ export class ChocaWhiteboard extends HTMLElement {
         this._run++;
         this._dropStack();
       } else if (expr && stackSum(expr)) {
-        const layout = parseMathExpression(expr);
-        const onCanvas = !!layout && layout.kind === 'stacked' && (layout.operator === '+' || layout.operator === '-');
+        const onCanvas = drawable(parseMathExpression(expr));
         this._openStack(expr, ++this._run, onCanvas ? undefined : 'unsupported-layout');
       }
     } else if (this._pad) {

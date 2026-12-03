@@ -16,7 +16,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 interface Writer {
   el: ChocaNumberWriter;
   square: HTMLCanvasElement;
-  /** Every event, as `written 4`, `unsure` or `unavailable`. */
+  /** Every event, as `written 4` or `unavailable`. */
   said: string[];
 }
 
@@ -26,7 +26,6 @@ function mount(): Writer {
   el.addEventListener('number-written', (e) =>
     said.push(`written ${(e as CustomEvent<{ value: string }>).detail.value}`),
   );
-  el.addEventListener('number-unsure', () => said.push('unsure'));
   el.addEventListener('number-unavailable', () => said.push('unavailable'));
   document.body.appendChild(el);
   cleanups.push(() => el.remove());
@@ -143,7 +142,7 @@ describe('<choca-number-writer>', () => {
     const { el, square, said } = mount();
     draw(square, digit(3));
     await wait(1000);
-    expect(said).to.deep.equal(['unsure']);
+    expect(said).to.deep.equal([]);
     expect(message(el)).to.equal('Not sure. Try again');
     stubReader('3', 0.7);
     const sure = mount();

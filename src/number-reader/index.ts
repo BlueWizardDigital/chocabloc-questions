@@ -22,7 +22,7 @@ export interface NumberReading {
 const PEN = 1.1; // pen radius in the 28 px picture
 const GAP = 0.05; // ink closer than this share of the writing's height is one digit
 const SHORT = 0.25; // a piece shorter than this share of the height joins its nearest neighbour
-const MAX_STROKES = 40; // more strokes than this are not split into digits
+const MAX_STROKES = 16; // more strokes than this are not split into digits
 const STRAY = 0.08; // ink under this share of the square, both ways, is a tap
 
 type Point = [number, number];
@@ -78,8 +78,6 @@ function run(img: Float32Array): number[] {
   });
   return e.map((v) => v / t);
 }
-
-// ---- strokes to a picture
 
 // ---- writing to digits
 

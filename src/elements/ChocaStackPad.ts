@@ -82,6 +82,12 @@ function keyButton(key: string, text: string): HTMLElement {
 export class ChocaStackPad extends HTMLElement {
   static observedAttributes = ['math-expression', 'handwriting'];
 
+  /**
+   * How the last pad on this page was filled in. A page makes a new question box for each question,
+   * so the next pad starts the same way. In memory only. A page or test can reset it.
+   */
+  static mode: 'tap' | 'write' = 'tap';
+
   /** Loads the writing square, when Write is picked. A page or test can replace it. */
   static loadWriter: () => Promise<unknown> = () => import('./ChocaNumberWriter');
 
@@ -136,7 +142,10 @@ export class ChocaStackPad extends HTMLElement {
       if (text === null) {
         this._modes.remove();
         this._setMode('tap');
-      } else if (!this._modes.parentNode) this._input.prepend(this._modes);
+      } else if (!this._modes.parentNode) {
+        this._input.prepend(this._modes);
+        this._setMode(ChocaStackPad.mode);
+      }
       return;
     }
     const sum = stackSum(text ?? '');
@@ -267,6 +276,7 @@ export class ChocaStackPad extends HTMLElement {
   private _noWriting(): void {
     if (!this._write.parentNode) return; // already back on Tap
     console.warn('[choca-stack-pad] Writing could not load, so this is back on Tap.');
+    ChocaStackPad.mode = 'tap';
     this._setMode('tap', "Writing isn't working right now. Tap the numbers instead.");
   }
 
@@ -392,7 +402,10 @@ export class ChocaStackPad extends HTMLElement {
     if (group || given || mode === 'tap') this._settle();
     const l = this._layout;
     const s = this._state;
-    if (mode) this._setMode(mode);
+    if (mode) {
+      ChocaStackPad.mode = mode === 'write' ? 'write' : 'tap';
+      this._setMode(mode);
+    }
     else if (key === 'clear') this._writer.clear?.();
     else if (key === 'erase') this._erase();
     else if (key === 'next') this._next();

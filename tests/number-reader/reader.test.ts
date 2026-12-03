@@ -159,6 +159,23 @@ describe('readNumber', () => {
     expect(Date.now() - t).toBeLessThan(300);
   });
 
+  it('splits up to 16 strokes into digits, and reads more as one shape', () => {
+    // A slow Chromebook stalled for about 2 s on a scribble of 40 strokes.
+    const row = (n: number): Stroke[] => {
+      const out: Stroke[] = [];
+      let x = 0;
+      for (let i = 0; i < n; i++) {
+        const d = normal(samples.find((o) => o.d === 1 && o.s.length === 1)!.s);
+        const left = box(d)[0];
+        for (const st of d) out.push(st.map(([px, py]) => [px - left + x, py] as [number, number]));
+        x = box(out)[2] + 40;
+      }
+      return out;
+    };
+    expect(readNumber(row(16), PEN_SQUARE)!.value.length).toBeGreaterThan(1);
+    expect(readNumber(row(17), PEN_SQUARE)!.value.length).toBe(1);
+  });
+
   it('does not change the strokes it is given', () => {
     const s = JSON.parse(JSON.stringify(samples[3]!.s)) as Stroke[];
     readNumber(s, PEN_SQUARE);

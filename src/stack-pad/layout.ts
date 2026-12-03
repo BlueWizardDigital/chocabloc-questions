@@ -27,7 +27,6 @@ export interface PadRow {
 /** One thing the child fills: a box, or a whole division row. */
 export interface PadGroup {
   label: string;
-  places: number;
   max: number;
   advanceAt: number;
   hint?: string;
@@ -68,7 +67,7 @@ class Builder {
   }
 
   group(id: string, g: Partial<PadGroup> & { label: string }): void {
-    this.groups[id] = { places: 1, max: 1, advanceAt: 1, ...g };
+    this.groups[id] = { max: 1, advanceAt: 1, ...g };
   }
 
   /** A row of one-digit boxes, one group per column. */
@@ -131,7 +130,6 @@ function subtraction({ a, b }: StackSum): PadLayout {
   for (let col = 0; col < n; col++) {
     bd.group(`b${col}`, {
       label: `Borrow, ${placeName(n - 1 - col)}`,
-      places: 2,
       max: 2,
       advanceAt: 2,
     });
@@ -194,7 +192,7 @@ function division({ a, b }: StackSum): PadLayout {
     qRow[k] = { kind: 'box', group: `q${k}`, place: 0 };
   }
   qRow[n - 2] = { kind: 'text', text: 'R' };
-  bd.group('rem', { label: 'Remainder', places: m, max: m, advanceAt: m });
+  bd.group('rem', { label: 'Remainder', max: m, advanceAt: m });
   qRow[n - 1] = { kind: 'box', group: 'rem', place: 0 };
   bd.rows.push({ cells: qRow, tone: 'orange' });
 
@@ -206,7 +204,7 @@ function division({ a, b }: StackSum): PadLayout {
     const first = k - w + 1;
     const step = i + 1;
     const group = (id: string, label: string, advanceAt: number) =>
-      bd.group(id, { label: `Step ${step}, ${label}`, places: w, max: w, advanceAt });
+      bd.group(id, { label: `Step ${step}, ${label}`, max: w, advanceAt });
     group(`t${k}`, 'times', w);
     group(`s${k}`, 'take away', m);
     const tCells = bd.blank();

@@ -11,6 +11,8 @@ function mount(html: string): HTMLElement {
 }
 
 afterEach(() => {
+  const pad = customElements.get('choca-stack-pad') as unknown as { mode: string } | undefined;
+  if (pad) pad.mode = 'tap'; // the pad remembers Write for the life of the page
   document.body.innerHTML = '';
 });
 
@@ -600,6 +602,46 @@ describe('<chocabloc-question> Stack it', () => {
     el.question = bankRow('47 + 36 = ?', 'q2');
     await openBoard(el);
     expect([pressed(), isShown(pad(wb))]).to.deep.equal(['Stack it', true]);
+  });
+
+  it('loads the pad together with the whiteboard, only for a sum it can do, and still opens on Draw if the pad fails', async () => {
+    const Ctor = customElements.get('chocabloc-question') as unknown as {
+      loadWhiteboard: () => Promise<unknown>;
+      loadStackPad: () => Promise<unknown>;
+    };
+    const [realBoard, realPad] = [Ctor.loadWhiteboard, Ctor.loadStackPad];
+    const calls: string[] = [];
+    Ctor.loadWhiteboard = () => { calls.push('whiteboard'); return realBoard(); };
+    Ctor.loadStackPad = () => { calls.push('pad'); return realPad(); };
+    try {
+      const el = mountAt(1200, 'whiteboard stack-pad', bankRow('47 + 36 = ?'));
+      toolButton(el).click();
+      expect(calls, 'both requested before either arrives').to.deep.equal(['pad', 'whiteboard']);
+      await until(() => isShown(board(el)));
+      calls.length = 0;
+      await openBoard(mountAt(1200, 'whiteboard stack-pad', bankRow('Six friends share 847 stickers. How many each?')));
+      expect(calls, 'no sum, no pad').to.deep.equal(['whiteboard']);
+      calls.length = 0;
+      await openBoard(mountAt(1200, 'whiteboard', bankRow('47 + 36 = ?')));
+      expect(calls, 'no stack-pad, no pad').to.deep.equal(['whiteboard']);
+      Ctor.loadStackPad = () => Promise.reject(new Error('offline'));
+      const wb = await openBoard(mountAt(1200, 'whiteboard stack-pad', bankRow('47 + 36 = ?')));
+      expect(wb.isConnected, 'a failed prefetch does not stop the board').to.equal(true);
+    } finally {
+      Ctor.loadWhiteboard = realBoard;
+      Ctor.loadStackPad = realPad;
+    }
+  });
+
+  it('a new question box opens in Write when the last one did', async () => {
+    const first = mountAt(1200, 'whiteboard stack-pad handwriting', bankRow('47 + 36 = ?'));
+    const wb = await openBoard(first);
+    await until(() => isShown(pad(wb)));
+    pad(wb)!.shadowRoot!.querySelector<HTMLElement>('[data-mode="write"]')!.click();
+    const second = mountAt(1200, 'whiteboard stack-pad handwriting', bankRow('47 + 38 = ?'));
+    const wb2 = await openBoard(second);
+    await until(() => isShown(pad(wb2)));
+    expect(pad(wb2)!.shadowRoot!.querySelector('[data-mode][aria-pressed="true"]')!.getAttribute('data-mode')).to.equal('write');
   });
 
   it('a number written in the last question never lands in this one', async () => {

@@ -77,8 +77,14 @@ export class ChocaToolbar extends HTMLElement {
   }
   get labels(): boolean { return this._labels; }
   /** Presses these buttons and lets the others go. Fires no events. */
-  set activeTools(v: Set<ToolName>) { this._active = new Set(v); this._render(); }
+  set activeTools(v: Set<ToolName>) { this._active = new Set(v); this._press(); }
   get activeTools(): Set<ToolName> { return new Set(this._active); }
+
+  /** Shows which buttons are pressed, on the buttons that are there: a rebuilt button loses the focus. */
+  private _press(): void {
+    for (const btn of this._container.querySelectorAll<HTMLButtonElement>('button'))
+      btn.setAttribute('aria-pressed', String(this._active.has(btn.dataset.tool as ToolName)));
+  }
 
   private _render(): void {
     this._container.replaceChildren();
@@ -87,6 +93,7 @@ export class ChocaToolbar extends HTMLElement {
       const btn = document.createElement('button');
       btn.setAttribute('part', `tool-btn tool-btn-${meta.partSuffix}`);
       btn.type = 'button';
+      btn.dataset.tool = tool;
       btn.setAttribute('aria-label', meta.label);
       if (this._labels) btn.textContent = meta.label;
       btn.setAttribute('aria-pressed', String(this._active.has(tool)));
@@ -94,7 +101,7 @@ export class ChocaToolbar extends HTMLElement {
       btn.addEventListener('click', () => {
         if (this._active.has(tool)) this._active.delete(tool);
         else this._active.add(tool);
-        this._render();
+        this._press();
         this.dispatchEvent(new CustomEvent('tool-toggled', {
           detail: { tool, active: this._active.has(tool) },
           bubbles: true, composed: true,

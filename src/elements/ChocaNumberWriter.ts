@@ -210,11 +210,7 @@ export class ChocaNumberWriter extends HTMLElement {
     if (!this._readNumber || timer !== this._timer) return;
     const value = this.take();
     if (value === null) return;
-    this.dispatchEvent(
-      value
-        ? new CustomEvent('number-written', { detail: { value } })
-        : new CustomEvent('number-unsure'),
-    );
+    if (value) this.dispatchEvent(new CustomEvent('number-written', { detail: { value } }));
   }
 
   private _read(ink: Stroke[]): string | null {

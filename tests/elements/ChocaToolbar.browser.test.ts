@@ -34,6 +34,22 @@ describe('<choca-toolbar>', () => {
     expect(el.shadowRoot!.querySelector('[part~="tool-btn-whiteboard"]')).to.not.be.null;
   });
 
+  it('keeps the same button, and its focus, when it is pressed by keyboard or by a page', async () => {
+    const el = mount(`<choca-toolbar></choca-toolbar>`);
+    asToolbar(el).tools = ['whiteboard'];
+    await frame();
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="tool-btn-whiteboard"]')!;
+    btn.focus();
+    btn.click();
+    expect(el.shadowRoot!.querySelector('[part~="tool-btn-whiteboard"]')).to.equal(btn);
+    expect(el.shadowRoot!.activeElement).to.equal(btn);
+    expect(btn.getAttribute('aria-pressed')).to.equal('true');
+    asToolbar(el).activeTools = new Set();
+    expect(el.shadowRoot!.querySelector('[part~="tool-btn-whiteboard"]')).to.equal(btn);
+    expect(el.shadowRoot!.activeElement).to.equal(btn);
+    expect(btn.getAttribute('aria-pressed')).to.equal('false');
+  });
+
   it('fires tool-toggled on click', async () => {
     const el = mount(`<choca-toolbar></choca-toolbar>`);
     asToolbar(el).tools = ['whiteboard'];

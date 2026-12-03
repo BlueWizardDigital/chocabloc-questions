@@ -364,7 +364,6 @@ the `--cq-stack-*` variables above: `square-bg`, `square-line`, `key-border`, `i
 | Event | Detail shape | Fires |
 |-------|--------------|-------|
 | `number-written` | `{ value }` (the digits, such as `"13"`) | 0.9 seconds after the pen lifts, when the number was read |
-| `number-unsure` | none | Instead, when the reader was under 70% sure. The square says "Not sure. Try again" |
 | `number-unavailable` | none | When the reader can't load. It tries again the next time the element is added to the page |
 
 The events don't bubble, so listen on the element. The page doesn't hear the pen's own pointer, mouse and touch events either.

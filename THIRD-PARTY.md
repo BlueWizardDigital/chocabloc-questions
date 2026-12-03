@@ -5,6 +5,7 @@
 **ONNX Model Zoo, `mnist-12`**
 The first layers of the digit reader are the weights of this model, run in plain JavaScript.
 Published under the MIT and Apache-2.0 licences. https://huggingface.co/onnxmodelzoo/mnist-12
+Changed: last layer re-trained, all weights rounded to 8-bit whole numbers.
 We rely on the Apache-2.0 licence; its text is in `licenses/Apache-2.0.txt`.
 
 **Pen-Based Recognition of Handwritten Digits**
