@@ -90,8 +90,9 @@ export class ChocaStackPad extends HTMLElement {
   private _write = make('div', 'write');
   // A plain element until its code has loaded.
   private _writer = document.createElement('choca-number-writer') as HTMLElement &
-    Partial<Pick<ChocaNumberWriter, 'clear' | 'say' | 'hasInk'>>;
-  private _thenNext = false;
+    Partial<Pick<ChocaNumberWriter, 'clear' | 'say' | 'hasInk' | 'take'>>;
+  /** Numbers written before the reader had loaded: the newest for each box. */
+  private _late: Record<string, Promise<string | null>> = {};
   private _drawn: Drawn[] = [];
   private _sum = '';
   private _layout!: PadLayout;
@@ -121,6 +122,7 @@ export class ChocaStackPad extends HTMLElement {
 
   disconnectedCallback(): void {
     this._resize.disconnect();
+    this._late = {};
   }
 
   attributeChangedCallback(name: string, _old: string | null, text: string | null): void {
@@ -147,6 +149,7 @@ export class ChocaStackPad extends HTMLElement {
   clear(): void {
     if (this._panel) this._set(startState(this._layout));
     this._writer.clear?.();
+    this._late = {};
   }
 
   private _build(): void {
@@ -240,7 +243,6 @@ export class ChocaStackPad extends HTMLElement {
       this._place((e as CustomEvent<{ value: string }>).detail.value),
     );
     this._writer.addEventListener('number-unavailable', () => this._noWriting());
-    this._writer.addEventListener('pointerdown', () => (this._thenNext = false));
     this._write.append(this._writer, actions);
     this._setMode('tap');
   }
@@ -262,24 +264,51 @@ export class ChocaStackPad extends HTMLElement {
     this._setMode('tap', "Writing isn't working right now. Tap the numbers instead.");
   }
 
-  /** Puts a written number in the highlighted box. */
-  private _place(value: string): void {
+  /** Puts a written number in the highlighted box. False when it doesn't fit. */
+  private _place(value: string): boolean {
     const state = write(this._layout, this._state, value);
     if (state) {
-      const stays = state.active === this._state.active;
-      this._set(this._thenNext && stays ? next(this._layout, state) : state);
+      this._set(state);
       // Read late, it must not take the focus from the page.
       if (this._shadow.activeElement) this._follow(true);
     } else {
       const { max } = this._layout.groups[this._state.active]!;
       this._writer.say?.(max === 1 ? 'One digit in this box' : 'Not sure. Try again');
     }
+    return !!state;
   }
 
-  /** With a number still in the square, Next waits until it is in its box. */
+  /**
+   * Puts a number still in the square in its own box. Call it before anything moves
+   * the highlight. False when there was a number and it couldn't go in.
+   */
+  private _settle(): boolean {
+    if (!this._writer.hasInk) return true;
+    const value = this._writer.take!();
+    if (value instanceof Promise) this._placeLater(value);
+    else if (value !== null) return value !== '' && this._place(value);
+    return true;
+  }
+
+  /** The reader is still loading: the number keeps its box, and the highlight moves on. */
+  // shortcut: a stray dot moves it on too, revisit if the kid test shows a slow first load.
+  private _placeLater(number: Promise<string | null>): void {
+    const box = this._state.active;
+    const old = this._state.values[box];
+    this._late[box] = number;
+    void number.then((value) => {
+      // Not over anything newer, and not after Start over or a new sum.
+      if (this._late[box] !== number || this._state.values[box] !== old) return;
+      const filled = write(this._layout, select(this._layout, this._state, box), value ?? '');
+      if (filled) this._set({ ...this._state, values: filled.values });
+    });
+    this._set(next(this._layout, this._state));
+  }
+
+  /** The box after the highlighted one, with any number in the square put in its box first. */
   private _next(): void {
-    if (this._writer.hasInk) this._thenNext = true;
-    else this._set(next(this._layout, this._state));
+    const from = this._state.active;
+    if (this._settle() && this._state.active === from) this._set(next(this._layout, this._state));
   }
 
   /** Erases the number in the square if there is one, else the box. */
@@ -351,9 +380,10 @@ export class ChocaStackPad extends HTMLElement {
 
   private _onClick(e: MouseEvent): void {
     const button = (e.target as Element).closest('button');
+    const { key, group, given, mode } = (button?.dataset ?? {}) as DOMStringMap;
+    if (group || given || mode === 'tap') this._settle();
     const l = this._layout;
     const s = this._state;
-    const { key, group, given, mode } = (button?.dataset ?? {}) as DOMStringMap;
     if (mode) this._setMode(mode);
     else if (key === 'clear') this._writer.clear?.();
     else if (key === 'erase') this._erase();
@@ -377,14 +407,19 @@ export class ChocaStackPad extends HTMLElement {
     if (e.key === ' ' || (e.key === 'Enter' && !inBox)) return;
     e.preventDefault();
     const l = this._layout;
-    const s = this._state;
     if (e.key === 'Backspace' || e.key === 'Delete') this._erase();
     else if (e.key.startsWith('Arrow')) {
-      this._set(move(l, s, e.key.slice(5).toLowerCase() as 'left' | 'right' | 'up' | 'down'));
+      const { active } = this._state; // the box on screen, before a number in the square fills it
+      this._settle();
+      const dir = e.key.slice(5).toLowerCase() as 'left' | 'right' | 'up' | 'down';
+      this._set(move(l, { ...this._state, active }, dir));
     } else if (!e.repeat) {
       // A held key is one digit.
       if (e.key === 'Enter') this._next();
-      else this._set(press(l, s, e.key));
+      else {
+        this._settle();
+        this._set(press(l, this._state, e.key));
+      }
     }
     this._follow(false);
   }

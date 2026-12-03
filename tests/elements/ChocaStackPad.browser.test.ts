@@ -1,5 +1,6 @@
 import { expect } from '@esm-bundle/chai';
 import { emulateMedia, sendKeys, sendMouse } from '@web/test-runner-commands';
+import type { ChocaNumberWriter } from '../../src/elements/ChocaNumberWriter';
 import { ChocaStackPad } from '../../src/elements/stack-pad';
 import { digit, draw, squareOf } from './support/pen';
 
@@ -346,13 +347,46 @@ describe('<choca-stack-pad>', () => {
     const button = (pad: ChocaStackPad, name: string) =>
       $$(pad, 'button').find((b) => b.textContent === name)!;
 
-    /** A pad in Write mode, with the square ready. */
+    /** A pad in Write mode, with the square ready and the reader loaded. */
     async function writing(sum: string, width?: number): Promise<ChocaStackPad> {
       const pad = await mount(sum, width, true);
       tap(pad, '[data-mode="write"]');
-      await customElements.whenDefined('choca-number-writer');
+      await (await Writer()).loadReader();
+      await wait(0);
       return pad;
     }
+    async function Writer(): Promise<typeof ChocaNumberWriter> {
+      await ChocaStackPad.loadWriter();
+      return customElements.get('choca-number-writer') as typeof ChocaNumberWriter;
+    }
+    /** Changes how the reader loads, until the test ends. */
+    async function setReader(load: typeof ChocaNumberWriter.loadReader): Promise<void> {
+      const W = await Writer();
+      const real = W.loadReader;
+      cleanups.push(() => (W.loadReader = real));
+      W.loadReader = load;
+    }
+    /** A pad in Write mode whose reader is still loading, and what lets it arrive. */
+    async function writingEarly(sum: string): Promise<[ChocaStackPad, () => Promise<void>]> {
+      const real = (await Writer()).loadReader;
+      let arrive!: () => void;
+      const held = new Promise<void>((r) => (arrive = r));
+      await setReader(() => held.then(real));
+      const pad = await mount(sum, 620, true);
+      tap(pad, '[data-mode="write"]');
+      return [
+        pad,
+        async () => {
+          arrive();
+          await wait(100);
+        },
+      ];
+    }
+    const scrawl = (pad: ChocaStackPad, d: number) => draw(squareOf(writer(pad)), digit(d));
+    const type = (pad: ChocaStackPad, key: string) =>
+      $(pad, '[data-group]').dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, composed: true }),
+      );
     /** As if the child wrote this number, without the wait. */
     const wrote = (pad: ChocaStackPad, value: string) =>
       writer(pad).dispatchEvent(new CustomEvent('number-written', { detail: { value } }));
@@ -425,23 +459,163 @@ describe('<choca-stack-pad>', () => {
       expect(box(pad, 'a3')).to.equal('');
     });
 
-    it('Next and Erase go with the ink while there is some', async () => {
+    describe('a written number stays in the box it was written for', () => {
+      it('when a carry box is tapped', async () => {
+        const pad = await writing(ADD);
+        scrawl(pad, 3);
+        tap(pad, '[data-group="c3"]');
+        expect([box(pad, 'a4'), current(pad)]).to.deep.equal(['3', ['c3']]);
+        scrawl(pad, 1);
+        await wait(1000);
+        expect([box(pad, 'a4'), box(pad, 'c3'), current(pad)]).to.deep.equal(['3', '1', ['a3']]);
+      });
+
+      it('when a digit is crossed out to borrow', async () => {
+        const pad = await writing(SUB);
+        scrawl(pad, 7);
+        tap(pad, '[data-given="g2"]');
+        expect([box(pad, 'a3'), box(pad, 'b2'), current(pad)]).to.deep.equal(['7', '', ['b2']]);
+      });
+
+      it('when the arrow is tapped', async () => {
+        const pad = await writing(DIV);
+        tap(pad, '[data-group="s0"]');
+        scrawl(pad, 2);
+        tap(pad, '[data-group="d1"]');
+        expect([box(pad, 's0'), box(pad, 'd1')]).to.deep.equal(['2', '4']);
+        expect([box(pad, 'q1'), current(pad)]).to.deep.equal(['', ['q1']]);
+      });
+
+      it('when a digit is typed', async () => {
+        const pad = await writing(ADD);
+        scrawl(pad, 3);
+        type(pad, '5');
+        expect([box(pad, 'a4'), box(pad, 'a3'), current(pad)]).to.deep.equal(['3', '5', ['a2']]);
+      });
+
+      it('when an arrow key moves on from the box on screen', async () => {
+        const pad = await writing(ADD);
+        scrawl(pad, 3);
+        type(pad, 'ArrowLeft');
+        expect([box(pad, 'a4'), current(pad)]).to.deep.equal(['3', ['a3']]);
+      });
+
+      it('when Next is pressed and the next number is written at once', async () => {
+        const pad = await writing(DIV);
+        tap(pad, '[data-group="t1"]');
+        scrawl(pad, 6);
+        button(pad, 'Next').click();
+        expect([box(pad, 't1'), current(pad)]).to.deep.equal(['|6', ['s1']]);
+        scrawl(pad, 2);
+        await wait(1000);
+        expect([box(pad, 't1'), box(pad, 's1')]).to.deep.equal(['|6', '|2']);
+      });
+
+      it('and Next never skips a box', async () => {
+        const pad = await writing(ADD);
+        scrawl(pad, 4);
+        button(pad, 'Next').click();
+        expect([box(pad, 'a4'), current(pad)]).to.deep.equal(['4', ['a3']]);
+        scrawl(pad, 8);
+        type(pad, 'Enter');
+        expect([box(pad, 'a3'), current(pad)], 'Enter is Next').to.deep.equal(['8', ['a2']]);
+      });
+
+      it('when the child goes back to Tap', async () => {
+        const pad = await writing(ADD);
+        scrawl(pad, 3);
+        tap(pad, '[data-mode="tap"]');
+        expect([mode(pad), box(pad, 'a4'), current(pad)]).to.deep.equal(['tap', '3', ['a3']]);
+      });
+    });
+
+    describe('while the reader is still loading', () => {
+      it('write, Next, write keeps two numbers in two boxes', async () => {
+        const [pad, arrive] = await writingEarly(DIV);
+        tap(pad, '[data-group="t1"]');
+        scrawl(pad, 6);
+        button(pad, 'Next').click();
+        expect(current(pad)).to.deep.equal(['s1']);
+        scrawl(pad, 2);
+        button(pad, 'Next').click();
+        tap(pad, '[data-group="q0"]');
+        await arrive();
+        expect([box(pad, 't1'), box(pad, 's1')]).to.deep.equal(['|6', '|2']);
+        expect(current(pad), 'the highlight stays where the child put it').to.deep.equal(['q0']);
+      });
+
+      it('a tap, a typed digit or going back to Tap leaves the number its box', async () => {
+        const [pad, arrive] = await writingEarly(ADD);
+        scrawl(pad, 3);
+        tap(pad, '[data-group="c3"]');
+        type(pad, '1');
+        scrawl(pad, 8);
+        type(pad, '5');
+        scrawl(pad, 7);
+        tap(pad, '[data-mode="tap"]');
+        await arrive();
+        expect(['a4', 'c3', 'a3', 'a2', 'a1'].map((g) => box(pad, g)).join()).to.equal('3,1,8,5,7');
+        expect(current(pad)).to.deep.equal(['a0']);
+      });
+
+      it('the newest number in a box wins', async () => {
+        const [pad, arrive] = await writingEarly(ADD);
+        for (const d of [3, 7]) {
+          tap(pad, '[data-group="a4"]');
+          scrawl(pad, d);
+          button(pad, 'Next').click();
+        }
+        scrawl(pad, 2);
+        button(pad, 'Next').click();
+        tap(pad, '[data-group="a3"]');
+        type(pad, '9');
+        await arrive();
+        expect([box(pad, 'a4'), box(pad, 'a3')]).to.deep.equal(['7', '9']);
+      });
+
+      it('Start over, a new sum or a new page drops it', async () => {
+        for (const go of [
+          (pad: ChocaStackPad) => button(pad, 'Start over').click(),
+          (pad: ChocaStackPad) => pad.setAttribute('math-expression', '4785 + 2347'),
+          (pad: ChocaStackPad) => {
+            const holder = pad.parentElement!;
+            holder.replaceChildren();
+            holder.append(pad);
+          },
+        ]) {
+          const [pad, arrive] = await writingEarly(ADD);
+          scrawl(pad, 3);
+          button(pad, 'Next').click();
+          go(pad);
+          await arrive();
+          expect(box(pad, 'a4'), String(go)).to.equal('');
+        }
+      });
+    });
+
+    it('after a stray dot Next moves on, and after an unsure reading it stays', async () => {
       const pad = await writing(ADD);
-      const square = squareOf(writer(pad));
-      draw(square, digit(4));
+      draw(squareOf(writer(pad)), [[[0.5, 0.5]]]);
       button(pad, 'Next').click();
-      await wait(1200);
-      expect([box(pad, 'a4'), current(pad)], 'not in the box after').to.deep.equal(['4', ['a3']]);
-      const row = await writing(DIV);
-      tap(row, '[data-group="t1"]');
-      draw(squareOf(writer(row)), digit(6));
-      button(row, 'Next').click();
-      await wait(1200);
-      expect([box(row, 't1'), current(row)], 'a row with room').to.deep.equal(['|6', ['s1']]);
-      draw(square, digit(8));
+      expect(current(pad)).to.deep.equal(['a3']);
+
+      await setReader(() => Promise.resolve({ readNumber: () => ({ value: '3', sure: 0.5 }) }));
+      const unsure = await writing(ADD);
+      scrawl(unsure, 3);
+      button(unsure, 'Next').click();
+      expect([box(unsure, 'a4'), current(unsure)]).to.deep.equal(['', ['a4']]);
+      expect(message(unsure)).to.equal('Not sure. Try again');
+    });
+
+    it('Erase wipes the ink first, and the box after that', async () => {
+      const pad = await writing(ADD);
+      wrote(pad, '4');
+      scrawl(pad, 8);
       button(pad, 'Erase').click();
       await wait(1000);
       expect([box(pad, 'a4'), box(pad, 'a3'), current(pad)]).to.deep.equal(['4', '', ['a3']]);
+      button(pad, 'Erase').click();
+      expect(current(pad)).to.deep.equal(['a4']);
     });
 
     it('old ink never lands in a new sum, or after Start over', async () => {

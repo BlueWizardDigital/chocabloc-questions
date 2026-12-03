@@ -260,7 +260,45 @@ describe('<choca-number-writer>', () => {
     expect(message(el)).to.equal('');
   });
 
-  it('tells only the element, not the page', async () => {
+  it('keeps the pen from a page or game that reacts to dragging', async () => {
+    const { square } = mount();
+    const outside = document.createElement('div');
+    outside.style.cssText = 'width: 100px; height: 40px';
+    document.body.prepend(outside);
+    cleanups.push(() => outside.remove());
+    const heard: string[] = [];
+    const types = ['pointer', 'mouse'].flatMap((k) => [`${k}down`, `${k}move`, `${k}up`]);
+    const touches = ['touchstart', 'touchmove', 'touchend'];
+    const on = (e: Event) => heard.push(e.type);
+    for (const t of [...types, ...touches]) {
+      window.addEventListener(t, on);
+      cleanups.push(() => window.removeEventListener(t, on));
+    }
+    const r = square.getBoundingClientRect();
+    const inside: [number, number] = [Math.round(r.left + 50), Math.round(r.top + 50)];
+    await sendMouse({ type: 'move', position: inside });
+    heard.length = 0;
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'move', position: [inside[0] + 60, inside[1] + 60] });
+    await sendMouse({ type: 'up' });
+    for (const t of touches) square.dispatchEvent(new Event(t, { bubbles: true, composed: true }));
+    pen(square, 'down', [0.5, 0.5], 7);
+    pen(square, 'down', [0.9, 0.9], 8);
+    pen(square, 'move', [0.9, 0.8], 8); // a palm
+    pen(square, 'up', [0.9, 0.8], 8);
+    pen(square, 'up', [0.5, 0.5], 7);
+    expect(heard).to.deep.equal([]);
+
+    // A drag that began in the game and ends over the square is still the game's.
+    await sendMouse({ type: 'move', position: [20, 20] });
+    await sendMouse({ type: 'down' });
+    heard.length = 0;
+    await sendMouse({ type: 'move', position: inside });
+    await sendMouse({ type: 'up' });
+    expect(heard).to.include.members(['pointermove', 'mousemove', 'pointerup', 'mouseup']);
+  });
+
+  it("the square's own events don't bubble", async () => {
     stubReader('5');
     const { el, square, said } = mount();
     const heard: string[] = [];

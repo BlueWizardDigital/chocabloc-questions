@@ -367,8 +367,11 @@ the `--cq-stack-*` variables above: `square-bg`, `square-line`, `key-border`, `i
 | `number-unsure` | none | Instead, when the reader was under 70% sure. The square says "Not sure. Try again" |
 | `number-unavailable` | none | When the reader can't load. It tries again the next time the element is added to the page |
 
-The events don't bubble, so listen on the element. `clear()` wipes the square, `say(text)` shows a short message over it,
-and `hasInk` is true until the number in it has been read.
+The events don't bubble, so listen on the element. The page doesn't hear the pen's own pointer, mouse and touch events either.
+
+`clear()` wipes the square and `say(text)` shows a short message over it. `hasInk` is true until the number in it has been
+read. `take()` reads it without waiting and fires no event: it gives the digits, `''` when not sure, or `null` for no number,
+and a promise of one of those while the reader is still loading.
 
 ## `<choca-whiteboard>` Stack it tab
 

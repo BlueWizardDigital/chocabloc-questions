@@ -25,7 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   default, and nothing for writing loads until a kid picks Write.
 - **`<choca-number-writer>`** (minor, Trello 512): the writing square on its own. New entry
   `chocabloc-questions/elements/number-writer`, events `number-written`, `number-unsure` and `number-unavailable`, methods
-  `clear()` and `say(text)`, the read-only property `hasInk`, and the variables `--cq-stack-square-bg` and
+  `clear()`, `say(text)` and `take()`, the read-only property `hasInk`, and the variables `--cq-stack-square-bg` and
   `--cq-stack-square-line`.
 - **`readNumber(strokes, size)`** (minor, Trello 512): new entry `chocabloc-questions/number-reader`, the types
   `Stroke` and `NumberReading`. Reads handwritten digits on the device, with a `sure` from 0 to 1, and returns

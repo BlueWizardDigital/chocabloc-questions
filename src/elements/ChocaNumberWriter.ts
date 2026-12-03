@@ -7,6 +7,10 @@ const SHOWN = 1800;
 /** Less sure than this and the child is asked again. */
 const SURE = 0.7;
 
+const POINTER = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'];
+const MOUSE = ['mousedown', 'mousemove', 'mouseup'];
+const TOUCH = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
+
 const CSS = `
 :host {
   display: block; width: 224px; color: var(--cq-stack-ink-soft, #4A5878);
@@ -34,7 +38,7 @@ canvas {
 
 /**
  * A square to write a number in, with a finger, a pen or the mouse. The ink and
- * the number stay in the page, and its events reach only listeners on the element.
+ * the number stay in the page, and its events don't bubble.
  */
 export class ChocaNumberWriter extends HTMLElement {
   /** Loads the number reader. A page or test can replace it. */
@@ -44,10 +48,14 @@ export class ChocaNumberWriter extends HTMLElement {
   private _canvas = document.createElement('canvas');
   private _ctx = this._canvas.getContext('2d')!;
   private _message = document.createElement('div');
-  private _reader: Promise<typeof readNumber | null> | null = null;
+  private _reader: Promise<void> | null = null;
+  /** Set once the reader has loaded. */
+  private _readNumber: typeof readNumber | null = null;
   /** Strokes as shares of the square, from 0 to 1. */
   private _ink: Stroke[] = [];
   private _pointer: number | null = null;
+  /** Presses that began in the square: pointer ids, and 'mouse'. */
+  private _held = new Set<number | string>();
   private _timer = 0;
   private _hush = 0;
 
@@ -70,21 +78,28 @@ export class ChocaNumberWriter extends HTMLElement {
     this._canvas.addEventListener('pointermove', (e) => this._draw(e));
     for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
       this._canvas.addEventListener(end, (e) => this._lift(e));
+    for (const type of [...POINTER, ...MOUSE])
+      this._canvas.addEventListener(type, (e) => this._keep(e));
+    // A touch is always sent to where it began.
+    for (const type of TOUCH)
+      this._canvas.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
   }
 
   connectedCallback(): void {
     this._reader ??= ChocaNumberWriter.loadReader().then(
-      (reader) => reader.readNumber,
+      (reader) => {
+        this._readNumber = reader.readNumber;
+      },
       () => {
         this._reader = null; // so it tries again next time
         this.dispatchEvent(new CustomEvent('number-unavailable'));
-        return null;
       },
     );
   }
 
   disconnectedCallback(): void {
     this.clear();
+    this._held.clear();
   }
 
   /** True until the number in the square has been read. */
@@ -103,6 +118,20 @@ export class ChocaNumberWriter extends HTMLElement {
     this.say('');
   }
 
+  /**
+   * Takes the number out of the square and reads it without waiting for the pause.
+   * Gives its digits, '' when not sure, or null when there was no number. While the
+   * reader is loading it gives a promise instead. Fires no events.
+   */
+  take(): string | null | Promise<string | null> {
+    const ink = this._ink;
+    this.clear();
+    if (!this._readNumber) return Promise.resolve(this._reader).then(() => this._read(ink));
+    const value = this._read(ink);
+    if (value !== null) this.say(value ? `Read it as ${value}` : 'Not sure. Try again');
+    return value;
+  }
+
   /** Shows a short message over the square. */
   say(text: string): void {
     window.clearTimeout(this._hush);
@@ -114,6 +143,18 @@ export class ChocaNumberWriter extends HTMLElement {
   private _wait(): void {
     window.clearTimeout(this._timer);
     this._timer = 0;
+  }
+
+  /**
+   * A press that begins in the square stays in it, so a game that reacts to dragging
+   * doesn't react to writing. One that began elsewhere goes on to the page.
+   */
+  private _keep(e: Event): void {
+    const id = 'pointerId' in e ? (e as PointerEvent).pointerId : 'mouse';
+    if (e.type.endsWith('down')) this._held.add(id);
+    if (this._held.has(id)) e.stopPropagation();
+    if (/up|cancel/.test(e.type)) this._held.delete(id);
+    if (e.type === 'mousedown') e.preventDefault(); // writing doesn't move the focus
   }
 
   private _down(e: PointerEvent): void {
@@ -159,25 +200,27 @@ export class ChocaNumberWriter extends HTMLElement {
   private _lift(e: PointerEvent): void {
     if (e.pointerId !== this._pointer) return;
     this._pointer = null;
-    this._timer = window.setTimeout(() => void this._read(), PAUSE);
+    this._timer = window.setTimeout(() => void this._finish(), PAUSE);
   }
 
-  private async _read(): Promise<void> {
+  private async _finish(): Promise<void> {
     const timer = this._timer;
-    const readNumber = await this._reader;
+    await this._reader;
     // The child wrote more or wiped it while the reader was loading.
-    if (!readNumber || timer !== this._timer) return;
-    const reading = readNumber(this._ink, 1);
-    this.clear();
-    if (!reading) return;
-    const { value, sure } = reading;
-    const isSure = sure >= SURE;
-    this.say(isSure ? `Read it as ${value}` : 'Not sure. Try again');
+    if (!this._readNumber || timer !== this._timer) return;
+    const value = this.take();
+    if (value === null) return;
     this.dispatchEvent(
-      isSure
+      value
         ? new CustomEvent('number-written', { detail: { value } })
         : new CustomEvent('number-unsure'),
     );
+  }
+
+  private _read(ink: Stroke[]): string | null {
+    const reading = this._readNumber?.(ink, 1);
+    if (!reading) return null;
+    return reading.sure >= SURE ? reading.value : '';
   }
 }
 
