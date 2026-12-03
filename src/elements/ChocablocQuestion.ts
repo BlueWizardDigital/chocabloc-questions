@@ -61,7 +61,7 @@ export class ChocablocQuestion extends HTMLElement {
   static loadWhiteboard: () => Promise<{ ChocaWhiteboard: CustomElementConstructor }> = () =>
     import('./ChocaWhiteboard');
 
-  /** Loads the Stack it pad beside the whiteboard, so the first press opens on it. A page or test can replace it. */
+  /** @internal Loads the Stack it pad beside the whiteboard, so the first press opens on it. Tests replace it. */
   static loadStackPad: () => Promise<unknown> = () => import('./ChocaStackPad');
 
   private _shadow: ShadowRoot;

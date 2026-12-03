@@ -84,7 +84,8 @@ export class ChocaStackPad extends HTMLElement {
 
   /**
    * How the last pad on this page was filled in. A page makes a new question box for each question,
-   * so the next pad starts the same way. In memory only. A page or test can reset it.
+   * so the next pad starts the same way. In memory only.
+   * @internal Tests reset it.
    */
   static mode: 'tap' | 'write' = 'tap';
 

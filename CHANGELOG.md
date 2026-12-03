@@ -23,10 +23,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Write mode** (minor, Trello 512): with the boolean attribute `handwriting`, `<choca-stack-pad>` shows a Tap/Write
   switch. In Write, a kid writes a number with a finger, a pen or the mouse, and it fills the highlighted box. Off by
   default, and nothing for writing loads until a kid picks Write.
-- **Write mode is remembered** (minor, Trello 512): the static property `ChocaStackPad.mode` (`'tap'` or `'write'`) holds
-  the last choice for the life of the page, in memory only, so a new question box opens the way the last one did. It is
-  `'tap'` without `handwriting` and after the reader failed to load. The static `ChocablocQuestion.loadStackPad` loads the
-  pad together with the whiteboard.
+- **Write mode is remembered** (Trello 512): a new question box opens on Tap or Write, the way the last one on the page
+  was left. In memory only.
 - **`<choca-number-writer>`** (minor, Trello 512): the writing square on its own. New entry
   `chocabloc-questions/elements/number-writer`, events `number-written` and `number-unavailable`, methods
   `clear()`, `say(text)` and `take()`, the read-only property `hasInk`, and the variables `--cq-stack-square-bg` and
