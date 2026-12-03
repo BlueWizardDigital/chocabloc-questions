@@ -36,6 +36,10 @@
       "types": "./dist/elements/stack-pad.d.ts",
       "import": "./dist/elements/stack-pad.mjs"
     },
+    "./number-reader": {
+      "types": "./dist/number-reader/index.d.ts",
+      "import": "./dist/number-reader.mjs"
+    },
     "./lesson": {
       "types": "./dist/lesson/index.d.ts",
       "import": "./dist/lesson.mjs"
@@ -97,6 +101,7 @@
     "CHANGELOG.md",
     "PARTS-AND-VARS.md",
     "LICENSE",
+    "THIRD-PARTY.md",
     "docs/host-protocol.md",
     "docs/architecture.md",
     "docs/MIGRATING-A-GAME.md"

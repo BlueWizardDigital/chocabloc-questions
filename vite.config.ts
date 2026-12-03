@@ -30,6 +30,7 @@ export default defineConfig({
         'elements/canvas-question': resolve(__dirname, 'src/elements/canvas-question.ts'),
         'elements/whiteboard': resolve(__dirname, 'src/elements/whiteboard.ts'),
         'elements/stack-pad': resolve(__dirname, 'src/elements/stack-pad.ts'),
+        'number-reader': resolve(__dirname, 'src/number-reader/index.ts'),
         lesson: resolve(__dirname, 'src/lesson/index.ts'),
         help: resolve(__dirname, 'src/help/index.ts'),
         'word-problems/index': resolve(__dirname, 'src/word-problems/index.ts'),

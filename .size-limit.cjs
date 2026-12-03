@@ -56,6 +56,12 @@ module.exports = [
     gzip: true,
   },
   {
+    name: 'number reader (lazy, with its weights)',
+    path: 'dist/number-reader.mjs',
+    limit: '30 KB',
+    gzip: true,
+  },
+  {
     name: 'full (everything)',
     path: 'dist/full.mjs',
     limit: '45 KB',

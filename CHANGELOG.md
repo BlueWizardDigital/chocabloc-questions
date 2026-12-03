@@ -21,6 +21,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `tool-labels` shows each tool's name in a button 44 px tall. `<choca-toolbar>` gains the property `labels`, and
   `activeTools` can be set.
 
+- **`readNumber(strokes, size)`** (minor, Trello 512): new entry `chocabloc-questions/number-reader`, the type
+  `Stroke` and `NumberReading`. Reads handwritten digits on the device, with a `sure` from 0 to 1, and returns
+  `null` for no ink or a stray tap. Strokes and numbers stay in page memory. Loaded on demand by the pad, about 8 KB
+  of weights. Credits in `THIRD-PARTY.md`; `scripts/number-reader/train.mjs` makes the weights again.
+
 ### Fixed
 
 - **An open tool stays open when the question redraws** (Trello 512): changing an attribute, such as `answer-mode`
