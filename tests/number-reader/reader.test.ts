@@ -1,13 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import fixture from '../fixtures/pen-digits.json';
+import { PEN_SQUARE, penDigits as samples, type PenDigit as Sample } from '../fixtures/pen-digits';
 import { readNumber, type Stroke } from '../../src/number-reader';
-
-interface Sample {
-  d: number;
-  who: number;
-  s: Stroke[];
-}
-const samples = fixture as Sample[];
 
 function box(strokes: Stroke[]): [number, number, number, number] {
   const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -38,7 +31,7 @@ function pair(a: Sample, b: Sample): Stroke[] {
 
 describe('readNumber', () => {
   it('reads single digits', () => {
-    const right = samples.filter((o) => readNumber(o.s, 1000)?.value === String(o.d)).length;
+    const right = samples.filter((o) => readNumber(o.s, PEN_SQUARE)?.value === String(o.d)).length;
     expect(samples.length).toBe(200);
     expect(right / samples.length).toBeGreaterThanOrEqual(0.96);
   });
@@ -49,7 +42,7 @@ describe('readNumber', () => {
     for (let i = 0; i < 200; i++) {
       const a = samples[(i * 7) % samples.length]!;
       const b = samples[(i * 13 + 5) % samples.length]!;
-      if (readNumber(pair(a, b), 1000)?.value === `${a.d}${b.d}`) right++;
+      if (readNumber(pair(a, b), PEN_SQUARE)?.value === `${a.d}${b.d}`) right++;
     }
     expect(right / 200).toBeGreaterThanOrEqual(0.94);
   });
@@ -100,15 +93,32 @@ describe('readNumber', () => {
       const r = readNumber(strokes, 200);
       expect(r?.value).toBe(digit);
     }
+    // The bar of this 5 is short, and the 4 beside it would be read as a second digit without the short-piece rule.
+    const bar5: Stroke[] = [
+      [
+        [12, 8],
+        [10, 45],
+        [30, 40],
+        [50, 55],
+        [52, 75],
+        [35, 98],
+        [5, 95],
+      ],
+      [
+        [40, 0],
+        [80, 0],
+      ],
+    ];
+    expect(readNumber(bar5, 200)?.value).toBe('5');
     // And the real ones from the fixture that were drawn with more than one stroke.
     const multi = samples.filter((o) => [4, 5, 7].includes(o.d) && o.s.length > 1);
     expect(multi.length).toBeGreaterThan(5);
-    const one = multi.filter((o) => readNumber(o.s, 1000)?.value.length === 1).length;
+    const one = multi.filter((o) => readNumber(o.s, PEN_SQUARE)?.value.length === 1).length;
     expect(one / multi.length).toBeGreaterThanOrEqual(0.9);
   });
 
   it('says how sure it is, from 0 to 1', () => {
-    const r = readNumber(samples[0]!.s, 1000)!;
+    const r = readNumber(samples[0]!.s, PEN_SQUARE)!;
     expect(r.sure).toBeGreaterThan(0);
     expect(r.sure).toBeLessThanOrEqual(1);
   });
@@ -133,9 +143,25 @@ describe('readNumber', () => {
     expect(readNumber([[]], 300)).toBeNull();
   });
 
+  it('does not freeze on hundreds of short marks', () => {
+    // A child who keeps tapping builds one big batch before the pad reads. Taps that sit apart never merge,
+    // and the splitting used to start again after every merge.
+    const marks: Stroke[] = [];
+    let seed = 7;
+    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 300; i++) {
+      const x = rnd() * 480;
+      const y = rnd() * 480;
+      marks.push(Array.from({ length: 15 }, () => [x + rnd() * 3, y + rnd() * 3] as [number, number]));
+    }
+    const t = Date.now();
+    readNumber(marks, PEN_SQUARE);
+    expect(Date.now() - t).toBeLessThan(300);
+  });
+
   it('does not change the strokes it is given', () => {
     const s = JSON.parse(JSON.stringify(samples[3]!.s)) as Stroke[];
-    readNumber(s, 1000);
+    readNumber(s, PEN_SQUARE);
     expect(s).toEqual(samples[3]!.s);
   });
 });

@@ -10,13 +10,13 @@
 // pen strokes of the 30 training writers. The 14 test writers are never trained
 // on: they are for measuring, and the fixture is drawn from them.
 //
-// The picture-making and the first layers below must match src/number-reader/index.ts
-// exactly (same pen, same centring). tests/number-reader/reader.test.ts reads the
-// fixture through that file, so a difference shows up as a lower score there.
+// The picture-making and the first layers come from src/number-reader/model.ts, the file
+// the reader runs, so training and reading use the same pictures.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import tsc from 'typescript';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
@@ -86,83 +86,12 @@ const orig = NAMES.map((n, i) => {
 });
 const [W1, B1, W2, B2, W3, B3] = orig;
 
-// ---- 2. The model's first layers, and the picture of a stroke (same as src/number-reader/index.ts)
-function conv(x, ci, n, W, B, co) {
-  const y = new Float32Array(co * n * n);
-  for (let c = 0; c < co; c++)
-    for (let r = 0; r < n; r++)
-      for (let q = 0; q < n; q++) {
-        let s = B[c];
-        for (let d = 0; d < ci; d++)
-          for (let a = 0; a < 5; a++) {
-            const rr = r + a - 2;
-            if (rr < 0 || rr >= n) continue;
-            for (let b = 0; b < 5; b++) {
-              const qq = q + b - 2;
-              if (qq < 0 || qq >= n) continue;
-              s += W[((c * ci + d) * 5 + a) * 5 + b] * x[(d * n + rr) * n + qq];
-            }
-          }
-        y[(c * n + r) * n + q] = s > 0 ? s : 0;
-      }
-  return y;
-}
-function pool(x, c, n, k) {
-  const m = Math.floor(n / k);
-  const y = new Float32Array(c * m * m);
-  for (let d = 0; d < c; d++)
-    for (let r = 0; r < m; r++)
-      for (let q = 0; q < m; q++) {
-        let v = -1e9;
-        for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) v = Math.max(v, x[(d * n + r * k + a) * n + q * k + b]);
-        y[(d * m + r) * m + q] = v;
-      }
-  return y;
-}
-const feat = (img, A) => pool(conv(pool(conv(img, 1, 28, A[0], A[1], 8), 8, 28, 2), 8, 14, A[2], A[3], 16), 16, 14, 3);
-
-function raster(strokes, rad) {
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (const s of strokes)
-    for (const p of s) {
-      x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]);
-      y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
-    }
-  const k = (20 - 2 * rad) / Math.max(x1 - x0, y1 - y0, 1e-6);
-  function draw(ox, oy) {
-    const im = new Float32Array(784);
-    for (const s of strokes)
-      for (let i = 0; i < s.length; i++) {
-        const a = s[Math.max(0, i - 1)], b = s[i];
-        const ax = a[0] * k + ox, ay = a[1] * k + oy, bx = b[0] * k + ox, by = b[1] * k + oy;
-        const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
-        const r0 = Math.max(0, Math.floor(Math.min(ay, by) - rad - 1));
-        const r1 = Math.min(27, Math.ceil(Math.max(ay, by) + rad + 1));
-        const c0 = Math.max(0, Math.floor(Math.min(ax, bx) - rad - 1));
-        const c1 = Math.min(27, Math.ceil(Math.max(ax, bx) + rad + 1));
-        for (let r = r0; r <= r1; r++)
-          for (let c = c0; c <= c1; c++) {
-            let t = L ? ((c - ax) * dx + (r - ay) * dy) / L : 0;
-            t = t < 0 ? 0 : t > 1 ? 1 : t;
-            const d = Math.hypot(c - ax - t * dx, r - ay - t * dy);
-            let v = rad + 0.5 - d;
-            v = v < 0 ? 0 : v > 1 ? 1 : v;
-            if (v > im[r * 28 + c]) im[r * 28 + c] = v;
-          }
-      }
-    return im;
-  }
-  const ox = 13.5 - (k * (x0 + x1)) / 2;
-  const oy = 13.5 - (k * (y0 + y1)) / 2;
-  const im = draw(ox, oy);
-  let m = 0, mx = 0, my = 0;
-  for (let i = 0; i < 784; i++) {
-    m += im[i];
-    mx += im[i] * (i % 28);
-    my += im[i] * Math.floor(i / 28);
-  }
-  return draw(ox + 13.5 - mx / m, oy + 13.5 - my / m);
-}
+// ---- 2. The model's first layers and the picture of a stroke: src/number-reader/model.ts itself,
+// transpiled here with the repo's `typescript` package, so training and reading can't drift apart.
+const modelSource = fs.readFileSync(path.join(root, 'src/number-reader/model.ts'), 'utf8');
+const modelJs = tsc.transpileModule(modelSource, { compilerOptions: { target: tsc.ScriptTarget.ES2019, module: tsc.ModuleKind.ESNext } }).outputText;
+const { raster, features } = await import('data:text/javascript;base64,' + Buffer.from(modelJs).toString('base64'));
+const feat = (img, A) => features(img, A);
 
 // ---- 3. The pen digits (UCI pendigits-orig). Their y axis points up; screens point down, so flip.
 function load(file) {

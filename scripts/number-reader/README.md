@@ -19,5 +19,5 @@ What it does:
 5. Writes the fixture: 20 samples of each digit from the test writers, evenly spaced (not picked by score), in screen
    direction (the pen data's y axis points up, so it is flipped), moved to the top left, whole numbers.
 
-Keep `conv`, `pool` and `raster` in `train.mjs` the same as in `src/number-reader/index.ts`. The test reads the
-fixture through `index.ts`, so a difference shows up as a lower score. Credits: `THIRD-PARTY.md`.
+The pictures and first layers come from `src/number-reader/model.ts` (no imports), which `train.mjs` transpiles with the
+repo's `typescript` package and runs. The reader runs the same file, so the two can't drift apart. Credits: `THIRD-PARTY.md`.
