@@ -1,0 +1,198 @@
+import { describe, it, expect } from 'vitest';
+import { stackSum } from '../../src/helpers/stack-sum';
+import { buildLayout } from '../../src/stack-pad/layout';
+import {
+  startState,
+  select,
+  press,
+  write,
+  erase,
+  next,
+  move,
+  tapGiven,
+  bringDown,
+} from '../../src/stack-pad/state';
+
+const L = (t: string) => buildLayout(stackSum(t)!);
+const add = L('4785 + 2346');
+const sub = L('5203 - 1876');
+const div = L('847 ÷ 6');
+
+describe('fill rules', () => {
+  it('starts on the first group in order', () => {
+    expect(startState(add)).toEqual({
+      values: {},
+      crossed: [],
+      active: 'a4',
+      fresh: true,
+      returnTo: null,
+    });
+  });
+
+  it('lands a one-digit "times" number in the ones and waits for Next', () => {
+    let s = select(div, startState(div), 't1');
+    s = press(div, s, '6');
+    expect([s.values['t1'], s.active]).toEqual(['6', 't1']);
+    expect(next(div, s).active).toBe('s1');
+  });
+
+  it('moves on by itself when a row is full', () => {
+    const s = press(div, press(div, select(div, startState(div), 't1'), '2'), '4');
+    expect([s.values['t1'], s.active]).toEqual(['24', 's1']);
+  });
+
+  it('gives the highlight back after a carry box', () => {
+    const s = press(add, select(add, startState(add), 'c3'), '1');
+    expect([s.values['c3'], s.active]).toEqual(['1', 'a4']);
+    expect(s.returnTo).toBeNull();
+  });
+
+  it('keeps the first remembered box when going carry to carry', () => {
+    let s = select(add, startState(add), 'c3');
+    s = select(add, s, 'c2');
+    expect(s.returnTo).toBe('a4');
+  });
+
+  it('forgets the remembered box when a normal box is picked', () => {
+    let s = select(add, startState(add), 'c3');
+    s = select(add, s, 'a2');
+    expect(s).toMatchObject({ active: 'a2', returnTo: null, fresh: true });
+  });
+
+  it('ignores a group that does not exist', () => {
+    const s = startState(add);
+    expect(select(add, s, 'zzz')).toBe(s);
+  });
+
+  it('replaces a retyped box', () => {
+    const s0 = { ...startState(div), values: { s0: '2' } };
+    expect(press(div, select(div, s0, 's0'), '5').values['s0']).toBe('5');
+  });
+
+  it('adds a digit on the right when not fresh and not full', () => {
+    let s = select(div, startState(div), 't1');
+    s = { ...press(div, s, '6'), fresh: false };
+    s = press(div, s, '3'); // not fresh and not full: adds on the right
+    expect(s.values['t1']).toBe('63');
+  });
+
+  it('stays on the last group', () => {
+    let s = select(add, startState(add), 'a0');
+    s = press(add, s, '7');
+    expect([s.values['a0'], s.active]).toEqual(['7', 'a0']);
+  });
+
+  it('puts the digit pressed on an arrow and moves on', () => {
+    const s = press(div, select(div, startState(div), 'd1'), '9');
+    expect([s.values['d1'], s.active]).toEqual(['9', 'q1']);
+  });
+});
+
+describe('write', () => {
+  it('refuses two digits in a one-digit box', () => {
+    expect(write(add, startState(add), '13')).toBeNull();
+  });
+  it('puts two digits in a borrow box', () => {
+    expect(write(sub, select(sub, startState(sub), 'b3'), '13')!.values['b3']).toBe('13');
+  });
+  it('treats one digit as a press', () => {
+    expect(write(add, startState(add), '7')!.values['a4']).toBe('7');
+  });
+  it('replaces a division row', () => {
+    const s = select(div, { ...startState(div), values: { t1: '99' } }, 't1');
+    expect(write(div, s, '24')!.values['t1']).toBe('24');
+  });
+  it('refuses text that is not digits, and more than a remainder holds', () => {
+    expect(write(sub, select(sub, startState(sub), 'b3'), '1x')).toBeNull();
+    expect(write(sub, select(sub, startState(sub), 'b3'), '123')).toBeNull();
+    expect(write(sub, select(sub, startState(sub), 'b3'), '')).toBeNull();
+  });
+  it('holds as many digits in the remainder as the divisor has', () => {
+    const d = L('999 ÷ 12');
+    expect(write(d, select(d, startState(d), 'rem'), '33')!.values['rem']).toBe('33');
+    expect(write(d, select(d, startState(d), 'rem'), '333')).toBeNull();
+  });
+});
+
+describe('tapGiven and bringDown', () => {
+  it('crosses out and opens the box above', () => {
+    expect(tapGiven(sub, startState(sub), 'g2')).toMatchObject({ crossed: ['g2'], active: 'b2' });
+  });
+  it('tapping again un-crosses', () => {
+    const s = tapGiven(sub, startState(sub), 'g2');
+    expect(tapGiven(sub, s, 'g2').crossed).toEqual([]);
+  });
+  it('returns to the remembered box after the borrow', () => {
+    let s = press(sub, tapGiven(sub, startState(sub), 'g2'), '1');
+    expect(s.active).toBe('b2'); // a borrow box holds two digits
+    s = press(sub, s, '3');
+    expect([s.values['b2'], s.active]).toEqual(['13', 'a3']);
+  });
+  it('ignores a given that has no borrow box', () => {
+    const s = startState(sub);
+    expect(tapGiven(sub, s, 'h1')).toBe(s);
+    expect(tapGiven(add, startState(add), 'g1')).toEqual(startState(add));
+  });
+  it('brings a digit down', () => {
+    expect(bringDown(div, startState(div), 'd1').values['d1']).toBe('4');
+  });
+  it('moves on only when the arrow was the highlighted one', () => {
+    expect(bringDown(div, select(div, startState(div), 'd1'), 'd1').active).toBe('q1');
+    expect(bringDown(div, startState(div), 'd1').active).toBe('q0');
+  });
+  it('ignores a group that is not an arrow', () => {
+    const s = startState(div);
+    expect(bringDown(div, s, 'q0')).toBe(s);
+  });
+});
+
+describe('erase and next', () => {
+  it('empties a full box', () => {
+    const s = erase(add, { ...startState(add), values: { a4: '5' } });
+    expect(s.values['a4']).toBeUndefined();
+    expect(s.active).toBe('a4');
+  });
+  it('goes back one when already empty', () => {
+    const s = select(add, startState(add), 'a2');
+    expect(erase(add, s).active).toBe('a3');
+  });
+  it('stays at the start when empty on the first group', () => {
+    expect(erase(add, startState(add)).active).toBe('a4');
+  });
+  it('stays put when empty on a carry box', () => {
+    const s = select(add, startState(add), 'c3');
+    expect(erase(add, s).active).toBe('c3');
+  });
+  it('next goes to the following group, and stays on the last', () => {
+    expect(next(add, startState(add)).active).toBe('a3');
+    expect(next(add, select(add, startState(add), 'a0')).active).toBe('a0');
+  });
+  it('next on a carry box gives the highlight back', () => {
+    expect(next(add, select(add, startState(add), 'c3')).active).toBe('a4');
+  });
+});
+
+describe('move', () => {
+  it('goes up to the nearest carry box', () => {
+    expect(move(add, startState(add), 'up').active).toBe('c3');
+  });
+  it('goes left and right along a row', () => {
+    const s = select(add, startState(add), 'a2');
+    expect(move(add, s, 'left').active).toBe('a1');
+    expect(move(add, s, 'right').active).toBe('a3');
+  });
+  it('stays put at an edge', () => {
+    const s = startState(add);
+    expect(move(add, s, 'right')).toBe(s);
+    expect(move(add, s, 'down')).toBe(s);
+  });
+  it('goes down from a carry box', () => {
+    expect(move(add, select(add, startState(add), 'c3'), 'down').active).toBe('a3');
+  });
+  it('treats a division row as one stop', () => {
+    const s = select(div, startState(div), 't1');
+    expect(move(div, s, 'left').active).toBe('t1');
+    expect(move(div, s, 'up').active).toBe('d1'); // the arrow beside the row above
+    expect(move(div, s, 'down').active).toBe('s1');
+  });
+});
