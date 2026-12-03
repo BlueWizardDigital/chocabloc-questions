@@ -9,6 +9,18 @@ const lazyChunk = (name) =>
     .map((f) => `dist/chunks/${f}`)
     .find((f) => /\bexport\s*\{/.test(fs.readFileSync(f, 'utf8')));
 
+// The Stack it pad loads on demand from the whiteboard, so no line that reaches the whiteboard counts it.
+// Only the 'stack pad' line below does. The chunk is named by its file, and the importer's folder varies.
+const withoutPad = (config) => {
+  config.external = [
+    ...(config.external ?? []),
+    './ChocaStackPad.*',
+    './chunks/ChocaStackPad.*',
+    '../chunks/ChocaStackPad.*',
+  ];
+  return config;
+};
+
 module.exports = [
   {
     name: 'helpers-only (Tier 1)',
@@ -21,18 +33,21 @@ module.exports = [
     path: 'dist/elements/coin-pile.mjs',
     limit: '17 KB',
     gzip: true,
+    modifyEsbuildConfig: withoutPad,
   },
   {
     name: 'canvas-question bundle (Tier 1 + Tier 2 visual)',
     path: 'dist/elements/canvas-question.mjs',
     limit: '20 KB',
     gzip: true,
+    modifyEsbuildConfig: withoutPad,
   },
   {
     name: 'whiteboard (standalone tool)',
     path: 'dist/elements/whiteboard.mjs',
     limit: '8 KB',
     gzip: true,
+    modifyEsbuildConfig: withoutPad,
   },
   {
     name: 'stack pad',
@@ -45,6 +60,7 @@ module.exports = [
     path: 'dist/full.mjs',
     limit: '45 KB',
     gzip: true,
+    modifyEsbuildConfig: withoutPad,
   },
   {
     name: 'concept saver',

@@ -351,3 +351,17 @@ Entry `chocabloc-questions/elements/stack-pad`. `:host([hidden])` is `display: n
 | `--cq-stack-key-bg` | `#fff` | Number key background |
 | `--cq-stack-key-alt-bg` | `#F7F4EE` | Erase and Next background |
 | `--cq-stack-key-border` | `#DCE3EE` | Key border |
+
+## `<choca-whiteboard>` Stack it tab
+
+| Attribute | Purpose |
+|-----------|---------|
+| `stack-pad` | Boolean. Shows the Stack it and Draw tabs when `math-expression` is a sum `stackSum` accepts. Off: the whiteboard is unchanged |
+| `handwriting` | Boolean. Passed on to the pad. It does nothing yet |
+
+| Part | What it targets |
+|------|-----------------|
+| `wb-tabs` | The row holding the two tabs |
+| `wb-tab` | A tab button. `data-tab` is `stack` or `draw`; the selected one has `aria-pressed="true"`. The tab colours follow `--cq-stack-ink` and `--cq-stack-ink-soft` |
+
+The pad on the Stack it tab draws no card of its own, so there is one card: the whiteboard's.

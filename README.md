@@ -438,6 +438,18 @@ if (stackSum(question.questionText)) {
 
 Parts and variables: [`PARTS-AND-VARS.md`](./PARTS-AND-VARS.md).
 
+### The whiteboard's Stack it tab
+
+`<choca-whiteboard stack-pad>` shows two tabs, **Stack it** and **Draw**, when the whiteboard's `math-expression`
+is a sum `stackSum` accepts. It opens on Stack it, and switching tabs keeps the work in both. `clear()` empties both.
+
+- **`stack-pad`** (boolean) turns the tab on. Without it the whiteboard is exactly what it was, `choca-whiteboard-math-error` events included. It is off by default so a game that updates the library doesn't change.
+- **`handwriting`** (boolean) is passed on to the pad. It does nothing yet.
+- With `stack-pad` and a sum the pad can't do (such as `5 + 7`), there are no tabs. If the pad can't load, the whiteboard stays on Draw and logs one `console.warn`.
+- On the Draw tab the Math template button works as before, for + and −.
+
+**Story problems.** The pad is only safe when the text it gets is the sum the child already sees, such as `9970 + 13711 = ?`. Never build the sum from a story problem's hidden numbers (`operands`): that tells the child which operation to use. If your game gives the whiteboard a sum itself, set `math-expression` from the question's own text, and only when `stackSum(text)` accepts it. The library's story-problem example, `examples/vanilla-html/word-problems.html`, builds the sum from `operands`, so don't copy that into a page that sets `stack-pad`.
+
 ## Supported formats
 
 > **Before you write a guard against these:** `normalizeQuestion` rewrites `format`, overrides

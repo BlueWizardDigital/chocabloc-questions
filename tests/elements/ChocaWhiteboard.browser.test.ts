@@ -452,3 +452,149 @@ describe('stacked math rendering', () => {
     expect(asWb(el).hasMathTemplate).to.equal(false);
   });
 });
+
+describe('Stack it tab', () => {
+  const Ctor = customElements.get('choca-whiteboard') as unknown as { loadStackPad: () => Promise<unknown> };
+  const realLoad = Ctor.loadStackPad;
+  afterEach(() => { Ctor.loadStackPad = realLoad; });
+
+  const settle = async () => { for (let i = 0; i < 6; i++) await frame(); await new Promise((r) => setTimeout(r, 30)); };
+  const tabs = (el: HTMLElement) => Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="wb-tab"]'));
+  const canvas = (el: HTMLElement) => el.shadowRoot!.querySelector<HTMLElement>('[part="wb-canvas"]')!;
+  const pad = (el: HTMLElement) => el.shadowRoot!.querySelector<HTMLElement>('choca-stack-pad');
+  const shown = (e: Element | null) => !!e && getComputedStyle(e).display !== 'none';
+  const errors = (el: HTMLElement) => {
+    const seen: string[] = [];
+    el.addEventListener('choca-whiteboard-math-error', ((e: CustomEvent) => seen.push(e.detail.reason)) as EventListener);
+    return seen;
+  };
+  const tab = (el: HTMLElement, name: string) => tabs(el).find((t) => t.dataset.tab === name)!;
+
+  it('without stack-pad, nothing changes', async () => {
+    const el = mount(`<choca-whiteboard></choca-whiteboard>`);
+    await frame();
+    const seen = errors(el);
+    asWb(el).setMathExpression('5 + 7');
+    asWb(el).setMathExpression('47 + 36');
+    asWb(el).setMathExpression('847 ÷ 6');
+    await settle();
+    expect(tabs(el)).to.have.length(0);
+    expect(pad(el)).to.equal(null);
+    expect(shown(canvas(el))).to.equal(true);
+    expect(seen).to.deep.equal(['unsupported-layout']);
+  });
+
+  it('with stack-pad and a sum it can do, opens on Stack it', async () => {
+    for (const html of [
+      `<choca-whiteboard stack-pad math-expression="47 × 36"></choca-whiteboard>`,
+      `<choca-whiteboard math-expression="47 × 36" stack-pad></choca-whiteboard>`,
+    ]) {
+      const el = mount(html);
+      const seen = errors(el);
+      await settle();
+      expect(tabs(el).map((t) => t.dataset.tab)).to.deep.equal(['stack', 'draw']);
+      expect(tabs(el).map((t) => t.textContent)).to.deep.equal(['Stack it', 'Draw']);
+      expect(shown(pad(el))).to.equal(true);
+      expect(shown(canvas(el))).to.equal(false);
+      expect(tab(el, 'stack').getAttribute('aria-pressed')).to.equal('true');
+      expect(seen).to.deep.equal([]);
+    }
+  });
+
+  it('works when stack-pad is set after the sum, with the setter too', async () => {
+    const el = mount(`<choca-whiteboard></choca-whiteboard>`);
+    await frame();
+    el.setAttribute('stack-pad', '');
+    asWb(el).setMathExpression('847 ÷ 6');
+    await settle();
+    expect(shown(pad(el))).to.equal(true);
+    el.removeAttribute('stack-pad');
+    await settle();
+    expect(tabs(el)).to.have.length(0);
+    expect(shown(canvas(el))).to.equal(true);
+  });
+
+  it('with stack-pad and 5 + 7, no tabs', async () => {
+    const el = mount(`<choca-whiteboard stack-pad math-expression="5 + 7"></choca-whiteboard>`);
+    await settle();
+    expect(tabs(el)).to.have.length(0);
+    expect(shown(canvas(el))).to.equal(true);
+    expect(asWb(el).hasMathTemplate).to.equal(true);
+  });
+
+  it('a + sum keeps the Math template on the Draw tab', async () => {
+    const el = mount(`<choca-whiteboard stack-pad math-expression="47 + 36"></choca-whiteboard>`);
+    await settle();
+    expect(shown(pad(el))).to.equal(true);
+    expect(asWb(el).hasMathTemplate).to.equal(true);
+    tab(el, 'draw').click();
+    const math = el.shadowRoot!.querySelector<HTMLElement>('[data-tool="math"]')!;
+    expect(shown(math)).to.equal(true);
+  });
+
+  it('passes the sum and handwriting on to the pad', async () => {
+    const el = mount(`<choca-whiteboard stack-pad handwriting math-expression="47 × 36"></choca-whiteboard>`);
+    await settle();
+    expect(pad(el)!.getAttribute('math-expression')).to.equal('47 × 36');
+    expect(pad(el)!.hasAttribute('handwriting')).to.equal(true);
+    el.removeAttribute('handwriting');
+    expect(pad(el)!.hasAttribute('handwriting')).to.equal(false);
+  });
+
+  it('switching tabs keeps both kinds of work', async () => {
+    const el = mount(`<choca-whiteboard stack-pad math-expression="47 × 36"></choca-whiteboard>`);
+    await settle();
+    tab(el, 'draw').click();
+    expect(shown(canvas(el))).to.equal(true);
+    expect(shown(pad(el))).to.equal(false);
+    const c = canvas(el);
+    c.dispatchEvent(new PointerEvent('pointerdown', { clientX: 10, clientY: 10, bubbles: true }));
+    c.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 50, bubbles: true }));
+    c.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    tab(el, 'stack').click();
+    pad(el)!.shadowRoot!.querySelector<HTMLElement>('[data-key="4"]')!.click();
+    const filled = () => Array.from(pad(el)!.shadowRoot!.querySelectorAll('[data-group]')).map((b) => b.textContent).join('');
+    const before = filled();
+    expect(before).to.contain('4');
+    tab(el, 'draw').click();
+    tab(el, 'stack').click();
+    expect(filled()).to.equal(before);
+    expect(asWb(el).strokeCount).to.equal(1);
+  });
+
+  it('clear() empties the drawing and the pad', async () => {
+    const el = mount(`<choca-whiteboard stack-pad math-expression="47 × 36"></choca-whiteboard>`);
+    await settle();
+    const c = canvas(el);
+    c.dispatchEvent(new PointerEvent('pointerdown', { clientX: 10, clientY: 10, bubbles: true }));
+    c.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 50, bubbles: true }));
+    c.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    pad(el)!.shadowRoot!.querySelector<HTMLElement>('[data-key="4"]')!.click();
+    asWb(el).clear();
+    expect(asWb(el).strokeCount).to.equal(0);
+    const filled = Array.from(pad(el)!.shadowRoot!.querySelectorAll('[data-group]')).map((b) => b.textContent).join('');
+    expect(filled).to.not.contain('4');
+  });
+
+  it('removing the sum removes the tabs', async () => {
+    const el = mount(`<choca-whiteboard stack-pad math-expression="47 × 36"></choca-whiteboard>`);
+    await settle();
+    el.removeAttribute('math-expression');
+    expect(tabs(el)).to.have.length(0);
+    expect(shown(canvas(el))).to.equal(true);
+  });
+
+  it('stays on Draw when the pad can\'t load', async () => {
+    Ctor.loadStackPad = () => Promise.reject(new Error('offline'));
+    const warns: unknown[][] = [];
+    const realWarn = console.warn;
+    console.warn = (...a: unknown[]) => { warns.push(a); };
+    try {
+      const el = mount(`<choca-whiteboard stack-pad math-expression="47 × 36"></choca-whiteboard>`);
+      await settle();
+      expect(tabs(el)).to.have.length(0);
+      expect(shown(canvas(el))).to.equal(true);
+      expect(warns).to.have.length(1);
+    } finally { console.warn = realWarn; }
+  });
+});

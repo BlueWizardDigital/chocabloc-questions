@@ -13,6 +13,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   variables (all listed in `PARTS-AND-VARS.md`). It never works out or shows the answer, and fires no events.
 - **`stackSum(text)`** (minor, Trello 512) and the type `StackSum`, from `chocabloc-questions/helpers` and the
   root: the sum the pad can lay out from a question's text, or `null`.
+- **`<choca-whiteboard>` Stack it tab** (minor, Trello 512): boolean attributes `stack-pad` and `handwriting`, and parts
+  `wb-tabs` and `wb-tab`. With `stack-pad`, a sum `stackSum` accepts gets a Stack it tab holding the pad beside Draw.
+  Without `stack-pad` the whiteboard is unchanged. `handwriting` is passed on to the pad and does nothing yet.
 
 ## [0.7.0-beta.8] — 2026-11-12
 

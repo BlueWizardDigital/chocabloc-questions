@@ -1,4 +1,6 @@
 import { parseMathExpression, type MathLayout, type StackedMathLayout } from '../helpers/stacked-math';
+import { stackSum } from '../helpers/stack-sum';
+import type { ChocaStackPad } from './ChocaStackPad';
 
 type Point = { x: number; y: number };
 type Stroke = { points: Point[]; color: string; width: number; tool: 'pen' | 'eraser' };
@@ -11,7 +13,11 @@ const COLORS: readonly { hex: string; name: string }[] = [
 const WIDTHS = [2, 4, 8];
 
 export class ChocaWhiteboard extends HTMLElement {
-  static observedAttributes = ['math-expression'];
+  static observedAttributes = ['math-expression', 'stack-pad', 'handwriting'];
+
+  /** Loads the Stack it pad. A page or test can replace it. */
+  static loadStackPad: () => Promise<unknown> = () => import('./ChocaStackPad');
+
 
   private _shadow: ShadowRoot;
   private _canvas!: HTMLCanvasElement;
@@ -26,6 +32,12 @@ export class ChocaWhiteboard extends HTMLElement {
   private _mathLayout: MathLayout | null = null;
   private _mathVisible = false;
   private _mathBtn!: HTMLButtonElement;
+  private _panel!: HTMLElement;
+  private _drawParts: HTMLElement[] = [];
+  private _pad: ChocaStackPad | null = null;
+  private _tabs: HTMLElement | null = null;
+  private _stackExpr = '';
+  private _run = 0;
 
   constructor() {
     super();
@@ -36,20 +48,30 @@ export class ChocaWhiteboard extends HTMLElement {
   get activeTool(): string { return this._tool; }
   get strokeCount(): number { return this._strokes.length; }
   get hasMathTemplate(): boolean { return this._mathLayout !== null; }
-  clear(): void { this._strokes = []; this._current = null; this._redraw(); }
+  clear(): void { this._strokes = []; this._current = null; this._redraw(); this._pad?.clear(); }
 
   setMathExpression(expr: string): void {
     try {
+      const run = ++this._run;
       if (!expr) {
+        this._dropStack();
         this._dispatchMathError(expr, 'empty-expression');
         return;
       }
       const layout = parseMathExpression(expr);
+      const onCanvas = !!layout && layout.kind === 'stacked' && (layout.operator === '+' || layout.operator === '-');
+      const wantPad = this.hasAttribute('stack-pad') && !!stackSum(expr);
+      if (!onCanvas && wantPad) {
+        // The pad takes this sum. Only if it can't load is it unsupported, as it always was.
+        this._openStack(expr, run, 'unsupported-layout');
+        return;
+      }
+      if (!wantPad) this._dropStack();
       if (!layout) {
         this._dispatchMathError(expr, 'parse-failed');
         return;
       }
-      if (layout.kind !== 'stacked' || (layout.operator !== '+' && layout.operator !== '-')) {
+      if (!onCanvas) {
         this._dispatchMathError(expr, 'unsupported-layout');
         return;
       }
@@ -63,12 +85,15 @@ export class ChocaWhiteboard extends HTMLElement {
         bubbles: true,
         composed: true,
       }));
+      if (wantPad) this._openStack(expr, run);
     } catch {
       this._dispatchMathError(expr, 'unexpected-error');
     }
   }
 
   clearMathTemplate(): void {
+    this._run++;
+    this._dropStack();
     this._mathLayout = null;
     this._mathVisible = false;
     this._mathBtn.style.display = 'none';
@@ -80,7 +105,82 @@ export class ChocaWhiteboard extends HTMLElement {
     if (name === 'math-expression') {
       if (val === null || val === '') this.clearMathTemplate();
       else this.setMathExpression(val);
+    } else if (name === 'stack-pad') {
+      const expr = this.getAttribute('math-expression');
+      if (val === null) {
+        this._run++;
+        this._dropStack();
+      } else if (expr && stackSum(expr)) {
+        const layout = parseMathExpression(expr);
+        const onCanvas = !!layout && layout.kind === 'stacked' && (layout.operator === '+' || layout.operator === '-');
+        this._openStack(expr, ++this._run, onCanvas ? undefined : 'unsupported-layout');
+      }
+    } else if (this._pad) {
+      this._pad.toggleAttribute('handwriting', val !== null);
     }
+  }
+
+  private _openStack(expr: string, run: number, failReason?: string): void {
+    const show = (): void => {
+      const fresh = !this._tabs || this._stackExpr !== expr;
+      this._stackExpr = expr;
+      if (!this._pad) {
+        const pad = document.createElement('choca-stack-pad') as ChocaStackPad;
+        // One card: the whiteboard's own, so the pad's is made invisible.
+        pad.style.cssText = '--cq-stack-bg:transparent;--cq-stack-border:transparent;--cq-stack-shadow:transparent';
+        pad.hidden = true;
+        this._panel.appendChild(pad);
+        this._pad = pad;
+      }
+      this._pad.toggleAttribute('handwriting', this.hasAttribute('handwriting'));
+      this._pad.setAttribute('math-expression', expr);
+      if (!this._tabs) this._panel.prepend((this._tabs = this._buildTabs()));
+      if (fresh) this._select('stack');
+    };
+    if (this._pad) { show(); return; }
+    Promise.resolve()
+      .then(() => ChocaWhiteboard.loadStackPad())
+      .then(
+        () => { if (run === this._run) show(); },
+        () => {
+          if (run !== this._run) return;
+          console.warn('[choca-whiteboard] The Stack it pad could not load, so this stays a drawing board.');
+          if (failReason) this._dispatchMathError(expr, failReason);
+        },
+      );
+  }
+
+  private _dropStack(): void {
+    this._pad?.remove();
+    this._tabs?.remove();
+    this._pad = this._tabs = null;
+    this._stackExpr = '';
+    this._select('draw');
+  }
+
+  private _buildTabs(): HTMLElement {
+    const bar = document.createElement('div');
+    bar.setAttribute('part', 'wb-tabs');
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'Whiteboard');
+    for (const [tab, label] of [['stack', 'Stack it'], ['draw', 'Draw']] as const) {
+      const btn = document.createElement('button');
+      btn.setAttribute('part', 'wb-tab');
+      btn.type = 'button';
+      btn.dataset.tab = tab;
+      btn.textContent = label;
+      btn.addEventListener('click', () => this._select(tab));
+      bar.appendChild(btn);
+    }
+    return bar;
+  }
+
+  private _select(tab: 'stack' | 'draw'): void {
+    this._tabs?.querySelectorAll('button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+    });
+    if (this._pad) this._pad.hidden = tab !== 'stack';
+    for (const part of this._drawParts) part.hidden = !!this._tabs && tab === 'stack';
   }
 
   private _build(): void {
@@ -100,10 +200,21 @@ export class ChocaWhiteboard extends HTMLElement {
         padding: 4px 8px; cursor: pointer;
       }
       [aria-pressed="true"] { outline: 2px solid var(--cq-tool-icon-active, #4a90d9); outline-offset: 1px; }
+      [hidden] { display: none !important; }
+      [part="wb-tabs"] {
+        display: flex; gap: 4px; padding: 4px; align-self: flex-start;
+        background: #F4F1EA; border-radius: 999px;
+      }
+      [part="wb-tab"] {
+        font: inherit; font-size: 16px; font-weight: 600; min-width: 72px; min-height: 40px; padding: 0 14px;
+        border: 0; border-radius: 999px; cursor: pointer; background: transparent;
+        color: var(--cq-stack-ink-soft, #4A5878);
+      }
+      [part="wb-tab"][aria-pressed="true"] { outline: none; background: var(--cq-stack-ink, #1C2B45); color: #fff; }
       [part="wb-canvas"] { border: 1px solid #ddd; border-radius: 4px; cursor: crosshair; touch-action: none; }
     `;
 
-    const panel = document.createElement('div');
+    const panel = (this._panel = document.createElement('div'));
     panel.setAttribute('part', 'wb-panel');
 
     this._toolRow = document.createElement('div');
@@ -172,6 +283,7 @@ export class ChocaWhiteboard extends HTMLElement {
     this._canvas.addEventListener('pointerleave', () => this._up());
     panel.appendChild(this._canvas);
 
+    this._drawParts = [toolRow, colorRow, widthRow, this._canvas];
     this._shadow.append(style, panel);
   }
 
