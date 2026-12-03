@@ -67,6 +67,8 @@ export {
   type LongDivisionLayout,
 } from './helpers/stacked-math';
 
+export { stackSum, type StackSum } from './helpers/stack-sum';
+
 export type {
   NormalizedQuestion,
   MoneyQuestion,
