@@ -36,6 +36,10 @@
       "types": "./dist/elements/stack-pad.d.ts",
       "import": "./dist/elements/stack-pad.mjs"
     },
+    "./elements/number-writer": {
+      "types": "./dist/elements/number-writer.d.ts",
+      "import": "./dist/elements/number-writer.mjs"
+    },
     "./number-reader": {
       "types": "./dist/number-reader/index.d.ts",
       "import": "./dist/number-reader.mjs"
@@ -86,6 +90,8 @@
     "./dist/chunks/ChocaWhiteboard.*.mjs",
     "./dist/elements/stack-pad.mjs",
     "./dist/chunks/ChocaStackPad.*.mjs",
+    "./dist/elements/number-writer.mjs",
+    "./dist/chunks/ChocaNumberWriter.*.mjs",
     "./dist/lesson.mjs",
     "./dist/chunks/practice.*.mjs",
     "./dist/chunks/young.*.mjs",

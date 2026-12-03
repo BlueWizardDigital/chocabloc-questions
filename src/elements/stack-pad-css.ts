@@ -110,6 +110,21 @@ export const STACK_PAD_CSS = `
 .narrow .key { min-height: 50px; }
 .key:active { transform: translateY(2px); border-bottom-width: 2px; }
 .alt { font-size: 17px; color: var(--ink-soft); background: var(--cq-stack-key-alt-bg, #F7F4EE); }
+.modes { margin-top: var(--_cq-lift, 0); }
+.narrow .modes { margin-top: 0; }
+.switch { display: flex; gap: 4px; width: fit-content; margin-left: auto; padding: 4px; background: #F4F1EA; border-radius: 999px; }
+.mode {
+  min-width: 72px; min-height: 40px; margin: 0; padding: 0 14px; font: inherit; font-size: 16px; font-weight: 600;
+  color: var(--ink-soft); background: transparent; border: 0; border-radius: 999px; cursor: pointer;
+}
+.mode[aria-pressed="true"] { color: #fff; background: var(--ink); }
+.sorry { margin: 10px 0 0; font: 600 15px/1.3 'Nunito', system-ui, sans-serif; color: var(--ink-soft); }
+.sorry:empty { margin: 0; }
+.write { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+choca-number-writer { display: block; min-height: 254px; } /* its own height, kept free while it loads */
+.actions { display: flex; gap: 8px; width: 224px; }
+.actions .key { flex: 1 1 auto; gap: 4px; min-height: 44px; font-size: 16px; }
+.actions svg { width: 20px; height: 20px; }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 14px/1.3 'Nunito', system-ui, sans-serif; }
 .note { margin: 0; color: var(--cq-stack-note, #55627A); }
 .over {

@@ -551,6 +551,15 @@ describe('Stack it tab', () => {
     expect(pad(el)!.hasAttribute('handwriting')).to.equal(false);
   });
 
+  it('puts the Tap/Write switch on the same line as the tabs', async () => {
+    const el = mount(`<choca-whiteboard stack-pad handwriting math-expression="47 × 36" style="width: 620px"></choca-whiteboard>`);
+    await settle();
+    const write = pad(el)!.shadowRoot!.querySelector('[data-mode="write"]')!.getBoundingClientRect();
+    const draw = tab(el, 'draw').getBoundingClientRect();
+    expect([write.top, write.height]).to.deep.equal([draw.top, draw.height]);
+    expect(write.left).to.be.greaterThan(draw.right);
+  });
+
   it('switching tabs keeps both kinds of work', async () => {
     const el = mount(`<choca-whiteboard stack-pad math-expression="47 × 36"></choca-whiteboard>`);
     await settle();

@@ -9,8 +9,10 @@ import {
   select,
   startState,
   tapGiven,
+  write,
   type PadState,
 } from '../stack-pad/state';
+import type { ChocaNumberWriter } from './ChocaNumberWriter';
 import { STACK_PAD_CSS } from './stack-pad-css';
 
 /** From this width the number keys sit beside the boxes. */
@@ -20,6 +22,12 @@ const OWN_KEY = /^(\d| |Enter|Backspace|Delete|Arrow(Left|Right|Up|Down))$/;
 
 const ARROW = ['M12 4v14', 'M6 12l6 6 6-6'];
 const ERASE = ['M9 5h11v14H9l-6-7 6-7z', 'M12.5 9.5l5 5', 'M17.5 9.5l-5 5'];
+
+const KEY_NAMES: Record<string, string> = {
+  clear: 'Clear the square',
+  erase: 'Erase',
+  next: 'Go to the next box',
+};
 
 interface Drawn {
   cell: Exclude<PadCell, null | { kind: 'text' }>;
@@ -52,16 +60,38 @@ function icon(paths: string[], width: string): SVGElement {
   return svg;
 }
 
+function keyButton(key: string, text: string): HTMLElement {
+  const el = make('button', key.length === 1 ? 'key' : 'key alt', text);
+  el.setAttribute('part', 'sp-key');
+  el.setAttribute('aria-label', KEY_NAMES[key] ?? `Type ${key}`);
+  el.dataset.key = key;
+  if (key === 'erase') el.prepend(icon(ERASE, '2'));
+  return el;
+}
+
 /**
  * A pad for working out one sum in columns. It knows the two numbers, never the
  * answer. What a child fills in stays here: no events, nothing saved.
  */
 export class ChocaStackPad extends HTMLElement {
-  static observedAttributes = ['math-expression'];
+  static observedAttributes = ['math-expression', 'handwriting'];
+
+  /** Loads the writing square, when Write is picked. A page or test can replace it. */
+  static loadWriter: () => Promise<unknown> = () => import('./ChocaNumberWriter');
 
   private _shadow = this.attachShadow({ mode: 'open' });
   private _ruler = make('div', 'ruler');
   private _panel: HTMLElement | null = null;
+  // Everything beside the boxes. It moves to each new sum, so a child who writes keeps writing.
+  private _input = make('div', 'input');
+  private _modes = make('div', 'modes');
+  private _sorry = make('p', 'sorry');
+  private _keys = make('div', 'keys');
+  private _write = make('div', 'write');
+  // A plain element until its code has loaded.
+  private _writer = document.createElement('choca-number-writer') as HTMLElement &
+    Partial<Pick<ChocaNumberWriter, 'clear' | 'say' | 'hasInk'>>;
+  private _thenNext = false;
   private _drawn: Drawn[] = [];
   private _sum = '';
   private _layout!: PadLayout;
@@ -82,6 +112,7 @@ export class ChocaStackPad extends HTMLElement {
     const style = document.createElement('style');
     style.textContent = STACK_PAD_CSS;
     this._shadow.append(style, this._ruler);
+    this._buildInput();
   }
 
   connectedCallback(): void {
@@ -92,7 +123,14 @@ export class ChocaStackPad extends HTMLElement {
     this._resize.disconnect();
   }
 
-  attributeChangedCallback(_name: string, _old: string | null, text: string | null): void {
+  attributeChangedCallback(name: string, _old: string | null, text: string | null): void {
+    if (name === 'handwriting') {
+      if (text === null) {
+        this._modes.remove();
+        this._setMode('tap');
+      } else if (!this._modes.parentNode) this._input.prepend(this._modes);
+      return;
+    }
     const sum = stackSum(text ?? '');
     const id = sum ? `${sum.a}${sum.op}${sum.b}` : '';
     if (id === this._sum) return; // the same sum again: keep the work
@@ -108,6 +146,7 @@ export class ChocaStackPad extends HTMLElement {
   /** Empties every box and starts again. */
   clear(): void {
     if (this._panel) this._set(startState(this._layout));
+    this._writer.clear?.();
   }
 
   private _build(): void {
@@ -135,7 +174,7 @@ export class ChocaStackPad extends HTMLElement {
       }
     }
     const body = make('div', 'body');
-    body.append(grid, this._keys());
+    body.append(grid, this._input);
     panel.appendChild(body);
     this._shadow.appendChild(panel);
     this._panel = panel;
@@ -174,26 +213,79 @@ export class ChocaStackPad extends HTMLElement {
     return el;
   }
 
-  private _keys(): HTMLElement {
-    const keys = make('div', 'keys');
-    for (const key of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'erase', '0', 'next']) {
-      const isDigit = key.length === 1;
-      const el = make('button', isDigit ? 'key' : 'key alt', isDigit ? key : '');
-      el.setAttribute('part', 'sp-key');
-      el.dataset.key = key;
-      if (key === 'erase') el.appendChild(icon(ERASE, '2'));
-      if (key === 'next') el.textContent = 'Next';
-      const name = { erase: 'Erase', next: 'Go to the next box' }[key] ?? `Type ${key}`;
-      el.setAttribute('aria-label', name);
-      keys.appendChild(el);
-    }
+  private _buildInput(): void {
+    for (const key of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'erase', '0', 'next'])
+      this._keys.append(keyButton(key, { erase: '', next: 'Next' }[key] ?? key));
     const over = make('button', 'over', 'Start over');
     over.addEventListener('click', () => this.clear());
     const foot = make('div', 'foot');
     foot.append(make('p', 'note', 'Scratch space. Nobody checks it.'), over);
-    const input = make('div', 'input');
-    input.append(keys, foot);
-    return input;
+    this._input.append(this._keys, foot);
+
+    const group = make('div', 'switch');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'How to fill the boxes');
+    for (const name of ['Tap', 'Write']) {
+      const el = make('button', 'mode', name);
+      el.dataset.mode = name.toLowerCase();
+      group.append(el);
+    }
+    this._sorry.setAttribute('role', 'status');
+    this._modes.append(group, this._sorry);
+
+    const actions = make('div', 'actions');
+    for (const name of ['Clear', 'Erase', 'Next'])
+      actions.append(keyButton(name.toLowerCase(), name));
+    this._writer.addEventListener('number-written', (e) =>
+      this._place((e as CustomEvent<{ value: string }>).detail.value),
+    );
+    this._writer.addEventListener('number-unavailable', () => this._noWriting());
+    this._writer.addEventListener('pointerdown', () => (this._thenNext = false));
+    this._write.append(this._writer, actions);
+    this._setMode('tap');
+  }
+
+  /** Tap has the number keys, Write the square. */
+  private _setMode(mode: string, sorry = ''): void {
+    const isWrite = mode === 'write';
+    for (const el of this._modes.querySelectorAll('button'))
+      el.setAttribute('aria-pressed', String(el.dataset.mode === mode));
+    if (isWrite) this._keys.replaceWith(this._write);
+    else this._write.replaceWith(this._keys);
+    this._sorry.textContent = sorry;
+    if (isWrite) ChocaStackPad.loadWriter().catch(() => this._noWriting());
+  }
+
+  private _noWriting(): void {
+    if (!this._write.parentNode) return; // already back on Tap
+    console.warn('[choca-stack-pad] Writing could not load, so this is back on Tap.');
+    this._setMode('tap', "Writing isn't working right now. Tap the numbers instead.");
+  }
+
+  /** Puts a written number in the highlighted box. */
+  private _place(value: string): void {
+    const state = write(this._layout, this._state, value);
+    if (state) {
+      const stays = state.active === this._state.active;
+      this._set(this._thenNext && stays ? next(this._layout, state) : state);
+      // Read late, it must not take the focus from the page.
+      if (this._shadow.activeElement) this._follow(true);
+    } else {
+      const { max } = this._layout.groups[this._state.active]!;
+      this._writer.say?.(max === 1 ? 'One digit in this box' : 'Not sure. Try again');
+    }
+  }
+
+  /** With a number still in the square, Next waits until it is in its box. */
+  private _next(): void {
+    if (this._writer.hasInk) this._thenNext = true;
+    else this._set(next(this._layout, this._state));
+  }
+
+  /** Erases the number in the square if there is one, else the box. */
+  private _erase(): void {
+    if (this._writer.hasInk) this._writer.clear?.();
+    else this._set(erase(this._layout, this._state));
   }
 
   private _set(state: PadState): void {
@@ -261,9 +353,11 @@ export class ChocaStackPad extends HTMLElement {
     const button = (e.target as Element).closest('button');
     const l = this._layout;
     const s = this._state;
-    const { key, group, given } = (button?.dataset ?? {}) as DOMStringMap;
-    if (key === 'erase') this._set(erase(l, s));
-    else if (key === 'next') this._set(next(l, s));
+    const { key, group, given, mode } = (button?.dataset ?? {}) as DOMStringMap;
+    if (mode) this._setMode(mode);
+    else if (key === 'clear') this._writer.clear?.();
+    else if (key === 'erase') this._erase();
+    else if (key === 'next') this._next();
     else if (key) this._set(press(l, s, key));
     else if (given) this._set(tapGiven(l, s, given));
     else if (group) {
@@ -284,12 +378,13 @@ export class ChocaStackPad extends HTMLElement {
     e.preventDefault();
     const l = this._layout;
     const s = this._state;
-    if (e.key === 'Backspace' || e.key === 'Delete') this._set(erase(l, s));
+    if (e.key === 'Backspace' || e.key === 'Delete') this._erase();
     else if (e.key.startsWith('Arrow')) {
       this._set(move(l, s, e.key.slice(5).toLowerCase() as 'left' | 'right' | 'up' | 'down'));
     } else if (!e.repeat) {
       // A held key is one digit.
-      this._set(e.key === 'Enter' ? next(l, s) : press(l, s, e.key));
+      if (e.key === 'Enter') this._next();
+      else this._set(press(l, s, e.key));
     }
     this._follow(false);
   }

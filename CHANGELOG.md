@@ -15,11 +15,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   root: the sum the pad can lay out from a question's text, or `null`.
 - **`<choca-whiteboard>` Stack it tab** (minor, Trello 512): boolean attributes `stack-pad` and `handwriting`, and parts
   `wb-tabs` and `wb-tab`. With `stack-pad`, a sum `stackSum` accepts gets a Stack it tab holding the pad beside Draw.
-  Without `stack-pad` the whiteboard is unchanged. `handwriting` is passed on to the pad and does nothing yet.
+  Without `stack-pad` the whiteboard is unchanged. `handwriting` is passed on to the pad.
 - **`<chocabloc-question>` Stack it** (minor, Trello 512): boolean attributes `stack-pad`, `handwriting` and `tool-labels`.
   `stack-pad` gives the whiteboard the sum on screen, and from 900 px wide an open whiteboard sits beside the question.
   `tool-labels` shows each tool's name in a button 44 px tall. `<choca-toolbar>` gains the property `labels`, and
   `activeTools` can be set.
+- **Write mode** (minor, Trello 512): with the boolean attribute `handwriting`, `<choca-stack-pad>` shows a Tap/Write
+  switch. In Write, a kid writes a number with a finger, a pen or the mouse, and it fills the highlighted box. Off by
+  default, and nothing for writing loads until a kid picks Write.
+- **`<choca-number-writer>`** (minor, Trello 512): the writing square on its own. New entry
+  `chocabloc-questions/elements/number-writer`, events `number-written`, `number-unsure` and `number-unavailable`, methods
+  `clear()` and `say(text)`, the read-only property `hasInk`, and the variables `--cq-stack-square-bg` and
+  `--cq-stack-square-line`.
 - **`readNumber(strokes, size)`** (minor, Trello 512): new entry `chocabloc-questions/number-reader`, the types
   `Stroke` and `NumberReading`. Reads handwritten digits on the device, with a `sure` from 0 to 1, and returns
   `null` for no ink or a stray tap. Strokes and numbers stay in page memory. Loaded on demand by the pad, about 8 KB

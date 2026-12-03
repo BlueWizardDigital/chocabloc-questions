@@ -316,6 +316,7 @@ Entry `chocabloc-questions/elements/stack-pad`. `:host([hidden])` is `display: n
 | Attribute | Purpose |
 |-----------|---------|
 | `math-expression` | The sum, such as `847 ÷ 6` or `What is 4,785 + 2,346?`. A text `stackSum` refuses draws nothing |
+| `handwriting` | Boolean. Shows the Tap/Write switch, which starts on Tap. Write shows `<choca-number-writer>` |
 
 `clear()` empties every box. It fires no events.
 
@@ -323,7 +324,7 @@ Entry `chocabloc-questions/elements/stack-pad`. `:host([hidden])` is `display: n
 |------|-----------------|
 | `sp-panel` | The whole pad: border, background, padding |
 | `sp-box` | Every box a kid fills, the small carry and borrow boxes and the bring-down arrow included |
-| `sp-key` | The number keys, Erase and Next |
+| `sp-key` | The number keys, Erase and Next, and Write's Clear |
 
 | Var | Default | Purpose |
 |-----|---------|---------|
@@ -350,14 +351,31 @@ Entry `chocabloc-questions/elements/stack-pad`. `:host([hidden])` is `display: n
 | `--cq-stack-orange`, `--cq-stack-orange-bg` | `#EBA36E`, `#FDEBDD` | Long division's answer boxes, and the carries of a multiplication's total |
 | `--cq-stack-key-bg` | `#fff` | Number key background |
 | `--cq-stack-key-alt-bg` | `#F7F4EE` | Erase and Next background |
-| `--cq-stack-key-border` | `#DCE3EE` | Key border |
+| `--cq-stack-key-border` | `#DCE3EE` | Key border, and the writing square's |
+| `--cq-stack-square-bg` | `#FFFDF8` | The writing square's background |
+| `--cq-stack-square-line` | `#EEE6D6` | The line to write on |
+
+## `<choca-number-writer>`
+
+Entry `chocabloc-questions/elements/number-writer`. A square 224 px wide. It has no attributes and no parts. Its colours are
+the `--cq-stack-*` variables above: `square-bg`, `square-line`, `key-border`, `ink` (the writing and the message) and
+`ink-soft`.
+
+| Event | Detail shape | Fires |
+|-------|--------------|-------|
+| `number-written` | `{ value }` (the digits, such as `"13"`) | 0.9 seconds after the pen lifts, when the number was read |
+| `number-unsure` | none | Instead, when the reader was under 70% sure. The square says "Not sure. Try again" |
+| `number-unavailable` | none | When the reader can't load. It tries again the next time the element is added to the page |
+
+The events don't bubble, so listen on the element. `clear()` wipes the square, `say(text)` shows a short message over it,
+and `hasInk` is true until the number in it has been read.
 
 ## `<choca-whiteboard>` Stack it tab
 
 | Attribute | Purpose |
 |-----------|---------|
 | `stack-pad` | Boolean. Shows the Stack it and Draw tabs when `math-expression` is a sum `stackSum` accepts. Off: the whiteboard is unchanged |
-| `handwriting` | Boolean. Passed on to the pad. It does nothing yet |
+| `handwriting` | Boolean. Passed on to the pad, which then offers Write |
 
 | Part | What it targets |
 |------|-----------------|

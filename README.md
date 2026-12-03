@@ -432,11 +432,32 @@ if (stackSum(question.questionText)) {
 - **`stackSum(text)`** returns the sum the pad can lay out, or `null`: two whole numbers, at least one with two digits. + and − go up to 5 digits each, × up to 3 digits by 2, ÷ up to 3 digits by 2. For any other text the pad draws nothing.
 - **Give it the question's own text.** Never build the sum from a story problem's numbers: that tells the kid which operation to use.
 - **`clear()`** empties every box. Setting the same sum again keeps the work; a new sum starts clean.
+- **`handwriting`** (boolean attribute, off by default) adds a Tap/Write switch. See "Writing numbers" below.
 - **Keyboard:** digits fill, Enter is Next, Backspace erases, arrow keys move. While the pad has focus, the page doesn't hear those keys.
 - **Width:** it fits from 288 px. From 560 px the number keys sit beside the boxes.
 - **Font:** it asks for Fredoka and Nunito, which your page loads. Without them it uses the system font.
 
 Parts and variables: [`PARTS-AND-VARS.md`](./PARTS-AND-VARS.md).
+
+### Writing numbers
+
+With `handwriting`, a kid can pick **Write** and write a number in a square with a finger, a pen or the mouse. It fills the
+highlighted box. The writing and the number never leave the page, and the code for it loads only when Write is picked. If it
+can't load, the pad goes back to Tap and says so.
+
+`<choca-number-writer>` is that square on its own:
+
+```js
+import 'chocabloc-questions/elements/number-writer';
+
+const writer = document.createElement('choca-number-writer');
+writer.addEventListener('number-written', (e) => fill(e.detail.value)); // '13'
+writer.addEventListener('number-unavailable', () => writer.remove()); // the reader couldn't load: offer number keys
+slot.append(writer);
+```
+
+- It reads 0.9 seconds after the pen lifts, so a 4 or a 13 can be finished. It can misread, and it can't tell a scribble from a number.
+- `clear()` wipes the square. `say('One digit in this box')` shows a short message over it.
 
 ### The whiteboard's Stack it tab
 
@@ -444,7 +465,7 @@ Parts and variables: [`PARTS-AND-VARS.md`](./PARTS-AND-VARS.md).
 is a sum `stackSum` accepts. It opens on Stack it, and switching tabs keeps the work in both. `clear()` empties both.
 
 - **`stack-pad`** (boolean) turns the tab on. Without it the whiteboard is exactly what it was, `choca-whiteboard-math-error` events included. It is off by default so a game that updates the library doesn't change.
-- **`handwriting`** (boolean) is passed on to the pad. It does nothing yet.
+- **`handwriting`** (boolean) is passed on to the pad.
 - With `stack-pad` and a sum the pad can't do (such as `5 + 7`), there are no tabs. If the pad can't load, the whiteboard stays on Draw and logs one `console.warn`.
 - On the Draw tab the Math template button works as before, for + and −.
 

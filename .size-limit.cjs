@@ -9,17 +9,14 @@ const lazyChunk = (name) =>
     .map((f) => `dist/chunks/${f}`)
     .find((f) => /\bexport\s*\{/.test(fs.readFileSync(f, 'utf8')));
 
-// The Stack it pad loads on demand from the whiteboard, so no line that reaches the whiteboard counts it.
-// Only the 'stack pad' line below does. The chunk is named by its file, and the importer's folder varies.
-const withoutPad = (config) => {
-  config.external = [
-    ...(config.external ?? []),
-    './ChocaStackPad.*',
-    './chunks/ChocaStackPad.*',
-    '../chunks/ChocaStackPad.*',
-  ];
+const without = (...files) => (config) => {
+  config.external = [...(config.external ?? []), ...files];
   return config;
 };
+
+// The Stack it pad loads on demand from the whiteboard, so no line that reaches the whiteboard counts it.
+// Only the 'stack pad' line below does. The chunk is named by its file, and the importer's folder varies.
+const withoutPad = without('./ChocaStackPad.*', './chunks/ChocaStackPad.*', '../chunks/ChocaStackPad.*');
 
 module.exports = [
   {
@@ -54,6 +51,15 @@ module.exports = [
     path: 'dist/elements/stack-pad.mjs',
     limit: '10 KB',
     gzip: true,
+    // Loaded when a kid picks Write. It has its own line below.
+    modifyEsbuildConfig: without('./ChocaNumberWriter.*'),
+  },
+  {
+    name: 'number writer (lazy, without the reader)',
+    path: 'dist/elements/number-writer.mjs',
+    limit: '3 KB',
+    gzip: true,
+    modifyEsbuildConfig: without('../number-reader.*'),
   },
   {
     name: 'number reader (lazy, with its weights)',

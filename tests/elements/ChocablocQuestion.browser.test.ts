@@ -1,6 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import '../../src/elements/ChocablocQuestion';
 import { normalizeQuestion } from '../../src/helpers/normalizer';
+import { digit, draw, squareOf } from './support/pen';
 
 function mount(html: string): HTMLElement {
   const wrapper = document.createElement('div');
@@ -555,6 +556,23 @@ describe('<chocabloc-question> Stack it', () => {
     expect(wb.hasMathTemplate).to.equal(false);
     wb.shadowRoot!.querySelector<HTMLElement>('[data-tab="draw"]')!.click();
     expect(isShown(wb.shadowRoot!.querySelector('[data-tool="math"]'))).to.equal(false);
+  });
+
+  it('a number written in the last question never lands in this one', async () => {
+    const el = mountAt(1200, 'whiteboard stack-pad handwriting', bankRow('47 + 36 = ?'));
+    const wb = await openBoard(el);
+    await until(() => isShown(pad(wb)));
+    const inPad = (sel: string) => Array.from(pad(wb)!.shadowRoot!.querySelectorAll<HTMLElement>(sel));
+    inPad('[data-mode="write"]')[0]!.click();
+    await customElements.whenDefined('choca-number-writer');
+    for (const [i, sum] of ['47 + 36 = ?', '47 + 38 = ?'].entries()) {
+      draw(squareOf(inPad('choca-number-writer')[0]!), digit(4));
+      el.question = bankRow(sum, `next-${i}`);
+      await openBoard(el);
+      await until(() => isShown(pad(wb)));
+      await new Promise((r) => setTimeout(r, 1100));
+      expect(inPad('[data-group]').map((b) => b.textContent).join(''), sum).to.equal('');
+    }
   });
 
   it('a story problem gets no pad', async () => {

@@ -132,8 +132,8 @@ export class ChocaWhiteboard extends HTMLElement {
       this._stackExpr = expr;
       if (!this._pad) {
         const pad = document.createElement('choca-stack-pad') as ChocaStackPad;
-        // One card: the whiteboard's own, so the pad's is made invisible.
-        pad.style.cssText = '--cq-stack-bg:transparent;--cq-stack-border:transparent;--cq-stack-shadow:transparent';
+        // One card: the whiteboard's own, so the pad's is made invisible. Its Tap/Write switch moves up beside the tabs.
+        pad.style.cssText = '--cq-stack-bg:transparent;--cq-stack-border:transparent;--cq-stack-shadow:transparent;--_cq-lift:-72px';
         pad.hidden = true;
         this._panel.appendChild(pad);
         this._pad = pad;
