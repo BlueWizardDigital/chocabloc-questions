@@ -32,6 +32,10 @@
       "types": "./dist/elements/whiteboard.d.ts",
       "import": "./dist/elements/whiteboard.mjs"
     },
+    "./elements/stack-pad": {
+      "types": "./dist/elements/stack-pad.d.ts",
+      "import": "./dist/elements/stack-pad.mjs"
+    },
     "./lesson": {
       "types": "./dist/lesson/index.d.ts",
       "import": "./dist/lesson.mjs"
@@ -76,6 +80,8 @@
     "./dist/elements/canvas-question.mjs",
     "./dist/elements/whiteboard.mjs",
     "./dist/chunks/ChocaWhiteboard.*.mjs",
+    "./dist/elements/stack-pad.mjs",
+    "./dist/chunks/ChocaStackPad.*.mjs",
     "./dist/lesson.mjs",
     "./dist/chunks/practice.*.mjs",
     "./dist/chunks/young.*.mjs",

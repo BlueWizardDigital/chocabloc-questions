@@ -128,6 +128,19 @@ describe('tapGiven and bringDown', () => {
     s = press(sub, s, '3');
     expect([s.values['b2'], s.active]).toEqual(['13', 'a3']);
   });
+  it('moves on after one borrowed digit, unless it is a 1', () => {
+    const four = press(sub, tapGiven(sub, startState(sub), 'g0'), '4');
+    expect([four.values['b0'], four.active]).toEqual(['4', 'a3']);
+    const one = press(sub, tapGiven(sub, startState(sub), 'g3'), '1');
+    expect([one.values['b3'], one.active]).toEqual(['1', 'b3']);
+    const thirteen = press(sub, one, '3');
+    expect([thirteen.values['b3'], thirteen.active]).toEqual(['13', 'a3']);
+  });
+  it('still waits for a second remainder digit', () => {
+    const d = L('999 ÷ 12');
+    const s = press(d, select(d, startState(d), 'rem'), '3');
+    expect(press(d, s, '4').values['rem']).toBe('34');
+  });
   it('ignores a given that has no borrow box', () => {
     const s = startState(sub);
     expect(tapGiven(sub, s, 'h1')).toBe(s);

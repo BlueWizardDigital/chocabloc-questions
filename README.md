@@ -412,6 +412,32 @@ help.addEventListener('help-close', () => { clearLights(); helpButton.focus(); }
 
 Parts and events: [`PARTS-AND-VARS.md`](./PARTS-AND-VARS.md).
 
+## Stack it pad
+
+`chocabloc-questions/elements/stack-pad` is scratch paper for bigger sums. `<choca-stack-pad>` lays one sum out
+in columns, with boxes for the working: carrying, borrowing, and bringing digits down.
+
+```js
+import { stackSum } from 'chocabloc-questions';
+import 'chocabloc-questions/elements/stack-pad';
+
+if (stackSum(question.questionText)) {
+  const pad = document.createElement('choca-stack-pad');
+  pad.setAttribute('math-expression', question.questionText); // 'What is 847 ÷ 6?'
+  slot.append(pad);
+}
+```
+
+- **It only helps.** It never works out or shows the answer, marks nothing, and fires no events. What a kid fills in stays on the page.
+- **`stackSum(text)`** returns the sum the pad can lay out, or `null`: two whole numbers, at least one with two digits. + and − go up to 5 digits each, × up to 3 digits by 2, ÷ up to 3 digits by 2. For any other text the pad draws nothing.
+- **Give it the question's own text.** Never build the sum from a story problem's numbers: that tells the kid which operation to use.
+- **`clear()`** empties every box. Setting the same sum again keeps the work; a new sum starts clean.
+- **Keyboard:** digits fill, Enter is Next, Backspace erases, arrow keys move. While the pad has focus, the page doesn't hear those keys.
+- **Width:** it fits from 288 px. From 560 px the number keys sit beside the boxes.
+- **Font:** it asks for Fredoka and Nunito, which your page loads. Without them it uses the system font.
+
+Parts and variables: [`PARTS-AND-VARS.md`](./PARTS-AND-VARS.md).
+
 ## Supported formats
 
 > **Before you write a guard against these:** `normalizeQuestion` rewrites `format`, overrides

@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`<choca-stack-pad>`** (minor, Trello 512): a working pad that lays a sum out in columns, with boxes for
+  carrying, borrowing and bringing digits down. New entry `chocabloc-questions/elements/stack-pad`, attribute
+  `math-expression`, method `clear()`, parts `sp-panel`, `sp-box` and `sp-key`, and the `--cq-stack-*` colour
+  variables (all listed in `PARTS-AND-VARS.md`). It never works out or shows the answer, and fires no events.
+- **`stackSum(text)`** (minor, Trello 512) and the type `StackSum`, from `chocabloc-questions/helpers` and the
+  root: the sum the pad can lay out from a question's text, or `null`.
+
 ## [0.7.0-beta.8] — 2026-11-12
 
 **Minor** (Trello 476): bills in money questions; nothing renamed or removed. Only Monkey Money and the ChocaBLOC host app move to this release now.

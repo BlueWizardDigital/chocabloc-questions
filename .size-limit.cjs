@@ -35,6 +35,12 @@ module.exports = [
     gzip: true,
   },
   {
+    name: 'stack pad',
+    path: 'dist/elements/stack-pad.mjs',
+    limit: '10 KB',
+    gzip: true,
+  },
+  {
     name: 'full (everything)',
     path: 'dist/full.mjs',
     limit: '45 KB',

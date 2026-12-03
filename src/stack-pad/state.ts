@@ -29,9 +29,15 @@ function advance(l: PadLayout, s: PadState): PadState {
   return { ...s, active: to, fresh: true };
 }
 
+const isBorrow = (l: PadLayout, group: string): boolean =>
+  l.rows.some((r) => r.cells.some((c) => c?.kind === 'given' && c.borrow === group));
+
 function setValue(l: PadLayout, s: PadState, value: string): PadState {
   const done = { ...s, values: { ...s.values, [s.active]: value }, fresh: false };
-  return value.length >= l.groups[s.active]!.advanceAt ? advance(l, done) : done;
+  // A borrowed value is 0 to 18, so only a 1 can be waiting for a second digit.
+  const full =
+    value.length >= l.groups[s.active]!.advanceAt || (value !== '1' && isBorrow(l, s.active));
+  return full ? advance(l, done) : done;
 }
 
 export function press(l: PadLayout, s: PadState, digit: string): PadState {

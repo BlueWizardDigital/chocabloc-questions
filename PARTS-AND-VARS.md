@@ -307,3 +307,47 @@ All events use `bubbles: true, composed: true`. None carries anything about the 
 
 A `help-record` and `help-close` sent because the element was removed don't reach `document`, and a parent
 hears them only if it was removed too. Listen on the element.
+
+## `<choca-stack-pad>`
+
+Entry `chocabloc-questions/elements/stack-pad`. `:host([hidden])` is `display: none`. It doesn't read `--cq-font` or
+`--cq-focus-ring`.
+
+| Attribute | Purpose |
+|-----------|---------|
+| `math-expression` | The sum, such as `847 ÷ 6` or `What is 4,785 + 2,346?`. A text `stackSum` refuses draws nothing |
+
+`clear()` empties every box. It fires no events.
+
+| Part | What it targets |
+|------|-----------------|
+| `sp-panel` | The whole pad: border, background, padding |
+| `sp-box` | Every box a kid fills, the small carry and borrow boxes and the bring-down arrow included |
+| `sp-key` | The number keys, Erase and Next |
+
+| Var | Default | Purpose |
+|-----|---------|---------|
+| `--cq-stack-bg` | `#fff` | Pad background |
+| `--cq-stack-border` | `#F0E2CC` | Pad border |
+| `--cq-stack-shadow` | `#F3E6D2` | The edge under the pad |
+| `--cq-stack-ink` | `#1C2B45` | Digits, lines and the division bar |
+| `--cq-stack-ink-soft` | `#4A5878` | The R before the remainder, Erase and Next |
+| `--cq-stack-ink-faint` | `#6B7890` | Crossed-out digits and the faint 0 |
+| `--cq-stack-note` | `#55627A` | The line under the keys |
+| `--cq-stack-accent` | `#E8873A` | The highlighted box |
+| `--cq-stack-accent-glow` | `rgba(232, 135, 58, .28)` | The glow round it |
+| `--cq-stack-accent-dark` | `#B35A14` | The + − × signs, the crossing-out line, Start over and the focus ring |
+| `--cq-stack-box-bg` | `#fff` | Box background |
+| `--cq-stack-box-border` | `#C5CFDF` | Box border |
+| `--cq-stack-box-border-hover` | `#8F9DB6` | Box border under the mouse, and the arrow box's dashes |
+| `--cq-stack-arrow-bg` | `#F7F9FC` | The bring-down arrow's background |
+| `--cq-stack-cross-hover` | `#E2CFAF` | The dashes round a digit that can be crossed out, under the mouse |
+| `--cq-stack-gold`, `--cq-stack-gold-bg` | `#E2AE45`, `#FFF4D6` | Carry and borrow boxes: border and background |
+| `--cq-stack-teal`, `--cq-stack-teal-bg` | `#55C7AE`, `#E3F7F2` | Multiplying by the ones: boxes, carries and label. The first is also a brought-down digit's border |
+| `--cq-stack-teal-dark` | `#0B6E5B` | That label's text, the arrow, and the dot under a digit already brought down |
+| `--cq-stack-grape`, `--cq-stack-grape-bg` | `#B486CC`, `#F3E8F8` | Multiplying by the tens: boxes, carries and label |
+| `--cq-stack-grape-dark` | `#6E2F8C` | That label's text |
+| `--cq-stack-orange`, `--cq-stack-orange-bg` | `#EBA36E`, `#FDEBDD` | Long division's answer boxes, and the carries of a multiplication's total |
+| `--cq-stack-key-bg` | `#fff` | Number key background |
+| `--cq-stack-key-alt-bg` | `#F7F4EE` | Erase and Next background |
+| `--cq-stack-key-border` | `#DCE3EE` | Key border |
