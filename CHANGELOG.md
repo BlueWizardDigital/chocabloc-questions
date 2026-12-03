@@ -16,6 +16,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`<choca-whiteboard>` Stack it tab** (minor, Trello 512): boolean attributes `stack-pad` and `handwriting`, and parts
   `wb-tabs` and `wb-tab`. With `stack-pad`, a sum `stackSum` accepts gets a Stack it tab holding the pad beside Draw.
   Without `stack-pad` the whiteboard is unchanged. `handwriting` is passed on to the pad and does nothing yet.
+- **`<chocabloc-question>` Stack it** (minor, Trello 512): boolean attributes `stack-pad`, `handwriting` and `tool-labels`.
+  `stack-pad` gives the whiteboard the sum on screen, and from 900 px wide an open whiteboard sits beside the question.
+  `tool-labels` shows each tool's name in a button 44 px tall. `<choca-toolbar>` gains the property `labels`, and
+  `activeTools` can be set.
+
+### Fixed
+
+- **An open tool stays open when the question redraws** (Trello 512): changing an attribute, such as `answer-mode`
+  after an answer, used to close the whiteboard. It now stays, with the work in it, until the next question.
+- **Setting the same question again keeps the work** (Trello 512): tools are closed and emptied only when the question's
+  id or text changes, and the `toolsUsed` note on an answer follows the same rule.
 
 ## [0.7.0-beta.8] — 2026-11-12
 

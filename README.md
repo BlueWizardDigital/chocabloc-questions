@@ -448,6 +448,16 @@ is a sum `stackSum` accepts. It opens on Stack it, and switching tabs keeps the 
 - With `stack-pad` and a sum the pad can't do (such as `5 + 7`), there are no tabs. If the pad can't load, the whiteboard stays on Draw and logs one `console.warn`.
 - On the Draw tab the Math template button works as before, for + and −.
 
+### In the question box
+
+`<chocabloc-question whiteboard stack-pad>` gives the whiteboard the sum on screen, so a question like `847 ÷ 6 = ?`
+gets the Stack it tab. It reads the question's own text, so a story problem gets no pad.
+
+- **`stack-pad`** (boolean) also puts an open whiteboard beside the question when the element is at least 900 px wide. Narrower, it sits above the question.
+- **`handwriting`** (boolean) is passed on to the whiteboard.
+- **`tool-labels`** (boolean) shows the word "Whiteboard" beside the icon, in a button 44 px tall.
+- An open tool, and the work in it, stays until the question's id or text changes.
+
 **Story problems.** The pad is only safe when the text it gets is the sum the child already sees, such as `9970 + 13711 = ?`. Never build the sum from a story problem's hidden numbers (`operands`): that tells the child which operation to use. If your game gives the whiteboard a sum itself, set `math-expression` from the question's own text, and only when `stackSum(text)` accepts it. The library's story-problem example, `examples/vanilla-html/word-problems.html`, builds the sum from `operands`, so don't copy that into a page that sets `stack-pad`.
 
 ## Supported formats

@@ -11,7 +11,9 @@ import type {
 // that drops the `this.` prefix from a method body would silently pick
 // up the import instead of the host-provided override.
 import { validateAnswer as defaultValidate } from '../helpers/validators';
+import { stackSum } from '../helpers/stack-sum';
 import { syncChoicePad, handlePick } from './shared-pad';
+import type { ChocaToolbar } from './ChocaToolbar';
 import './ChocaCoinPile';
 import './ChocaCanvasQuestion';
 import './ChocaTableQuestion';
@@ -22,6 +24,17 @@ import './ChocaToolbar';
 import './ChocaAnswerInput';
 
 const TOOL_ATTRS: readonly ToolName[] = ['whiteboard', 'calculator', 'place-value-chart'];
+
+/** With stack-pad, an open tool sits beside the question from this width. */
+const BESIDE = 900;
+// Rows: the toolbar, the question, a typed answer, and the rest of a taller tool's height.
+const BESIDE_CSS = `
+  .beside {
+    display: grid; align-items: start; column-gap: 24px;
+    grid-template: auto auto auto 1fr / minmax(0, 1fr) clamp(580px, 56%, 700px);
+  }
+  .beside > [part="tool-panels"] { grid-area: 1 / 2 / span 4; }
+`;
 
 function buildFallback(): { fragment: DocumentFragment; promptEl: HTMLElement } {
   const fragment = document.createDocumentFragment();
@@ -46,9 +59,14 @@ function buildFallback(): { fragment: DocumentFragment; promptEl: HTMLElement } 
 export class ChocablocQuestion extends HTMLElement {
   private _shadow: ShadowRoot;
   private _question: NormalizedQuestion | null = null;
+  private _questionKey = '';
   private _toolsUsed = new Set<ToolName>();
   private _toolPanels = new Map<ToolName, HTMLElement>();
-  private _panelContainer: HTMLElement | null = null;
+  private _toolbar: ChocaToolbar | null = null;
+  private _panelContainer = document.createElement('div');
+  /** Holds everything drawn when stack-pad is on. Without it, that is the shadow root. */
+  private _box: HTMLElement | null = null;
+  private _wide = false;
   private _innerFormatEl: HTMLElement | null = null;
   private _validateAnswer: ValidateAnswer | undefined = undefined;
 
@@ -74,22 +92,24 @@ export class ChocablocQuestion extends HTMLElement {
   }
 
   static get observedAttributes(): string[] {
-    return ['answer-mode', 'disabled', 'locale', 'seed', 'student-answer', ...TOOL_ATTRS];
+    return [
+      'answer-mode', 'disabled', 'locale', 'seed', 'student-answer', ...TOOL_ATTRS,
+      'stack-pad', 'handwriting', 'tool-labels',
+    ];
   }
 
   constructor() {
     super();
     this._shadow = this.attachShadow({ mode: 'open' });
+    this._panelContainer.setAttribute('part', 'tool-panels');
   }
 
   set question(q: NormalizedQuestion) {
     this._question = q;
-    this._toolsUsed.clear();
-    for (const [, el] of this._toolPanels) {
-      if (typeof (el as HTMLElement & { clear?: () => void }).clear === 'function') {
-        (el as HTMLElement & { clear: () => void }).clear();
-      }
-    }
+    // The text too: 3 + 5 and 5 + 3 share an id.
+    const key = JSON.stringify([q?.id, q?.questionText, q?.format === 'text' && q.content.stem]);
+    if (key !== this._questionKey) this._resetTools();
+    this._questionKey = key;
     this._render();
   }
 
@@ -129,11 +149,7 @@ export class ChocablocQuestion extends HTMLElement {
     // Reset the inner-element handle — a stale reference would let the
     // validateAnswer setter forward to a detached element.
     this._innerFormatEl = null;
-    while (this._shadow.firstChild) this._shadow.removeChild(this._shadow.firstChild);
-
-    const tools = this._enabledTools();
-    if (tools.length > 0) this._addToolbar(tools);
-    else this._panelContainer = null;
+    const root = this._clearQuestion();
 
     const isInput = this.getAttribute('answer-mode') === 'input';
 
@@ -157,8 +173,8 @@ export class ChocablocQuestion extends HTMLElement {
         });
       }
 
-      this._shadow.appendChild(fragment);
-      if (isInput) this._appendInputAnswer();
+      root.appendChild(fragment);
+      if (isInput) this._appendInputAnswer(root);
       return;
     }
 
@@ -197,61 +213,122 @@ export class ChocablocQuestion extends HTMLElement {
       (inner as HTMLElement & { validateAnswer?: ValidateAnswer }).validateAnswer = this._validateAnswer;
     }
 
-    this._shadow.appendChild(inner);
+    root.appendChild(inner);
     if (!isInput) this._tapAnswered(inner);
 
-    if (isInput) this._appendInputAnswer();
+    if (isInput) this._appendInputAnswer(root);
   }
 
-  private _addToolbar(tools: ToolName[]): void {
-    const toolbar = document.createElement('choca-toolbar') as HTMLElement & { tools: ToolName[] };
-    toolbar.tools = tools;
+  /** A new question: every tool closed and empty. */
+  private _resetTools(): void {
+    this._toolsUsed.clear();
+    for (const el of this._toolPanels.values()) (el as HTMLElement & { clear?: () => void }).clear?.();
+    this._panelContainer.replaceChildren();
+    if (this._toolbar) this._toolbar.activeTools = new Set();
+  }
 
-    this._panelContainer = document.createElement('div');
-    this._panelContainer.setAttribute('part', 'tool-panels');
+  /**
+   * Takes the old question away and returns where to draw. The toolbar and the open
+   * tools stay in the page throughout: taken out and put back, a tool would flash
+   * and lose the focus.
+   */
+  private _clearQuestion(): Node {
+    const root = this._syncBox();
+    const tools = this._enabledTools();
+    const toolbar = tools.length > 0 ? (this._toolbar ??= this._buildToolbar()) : null;
+    for (const node of [...root.childNodes]) {
+      if (!toolbar || (node !== toolbar && node !== this._panelContainer)) node.remove();
+    }
+    if (toolbar) {
+      if (toolbar.tools.join() !== tools.join()) toolbar.tools = tools;
+      toolbar.labels = this.hasAttribute('tool-labels');
+      if (toolbar.parentNode !== root) root.append(toolbar, this._panelContainer);
+    }
+    this._showOpenPanels();
+    return root;
+  }
 
+  private _syncBox(): ShadowRoot | HTMLElement {
+    const on = this.hasAttribute('stack-pad');
+    if (on && !this._box) {
+      const style = document.createElement('style');
+      style.textContent = BESIDE_CSS;
+      // An empty line shows the width. The element's own height changes with the
+      // layout, and a size change inside the callback is reported as a page error.
+      const ruler = document.createElement('div');
+      this._box = document.createElement('div');
+      this._shadow.replaceChildren(style, ruler, this._box);
+      new ResizeObserver(([entry]) => {
+        this._wide = entry!.contentRect.width >= BESIDE;
+        this._showOpenPanels();
+      }).observe(ruler);
+    } else if (!on && this._box) {
+      this._box = null;
+      this._shadow.replaceChildren();
+      const whiteboard = this._toolPanels.get('whiteboard');
+      for (const name of ['stack-pad', 'handwriting', 'math-expression']) whiteboard?.removeAttribute(name);
+    }
+    return this._box ?? this._shadow;
+  }
+
+  private _buildToolbar(): ChocaToolbar {
+    const toolbar = document.createElement('choca-toolbar') as ChocaToolbar;
     toolbar.addEventListener('tool-toggled', ((e: CustomEvent) => {
       const { tool, active } = e.detail as { tool: ToolName; active: boolean };
       if (active) {
         this._toolsUsed.add(tool);
-        void this._showPanel(tool);
+        void this._openPanel(tool);
       } else {
-        this._hidePanel(tool);
+        this._showOpenPanels();
       }
       this.dispatchEvent(new CustomEvent('tool-used', {
         detail: { tool, action: active ? 'opened' : 'closed' },
         bubbles: true, composed: true,
       }));
     }) as EventListener);
-
-    this._shadow.append(toolbar, this._panelContainer);
+    return toolbar;
   }
 
-  private async _showPanel(tool: ToolName): Promise<void> {
-    if (!this._panelContainer) return;
-    let el = this._toolPanels.get(tool);
-    if (!el) {
-      if (tool === 'whiteboard') {
-        const { ChocaWhiteboard } = await import('./ChocaWhiteboard');
-        if (!customElements.get('choca-whiteboard')) {
-          customElements.define('choca-whiteboard', ChocaWhiteboard);
-        }
-        el = document.createElement('choca-whiteboard');
+  private async _openPanel(tool: ToolName): Promise<void> {
+    if (tool === 'whiteboard' && !this._toolPanels.has(tool)) {
+      const { ChocaWhiteboard } = await import('./ChocaWhiteboard');
+      if (!customElements.get('choca-whiteboard')) {
+        customElements.define('choca-whiteboard', ChocaWhiteboard);
       }
-      if (el) this._toolPanels.set(tool, el);
+      if (!this._toolPanels.has(tool)) this._toolPanels.set(tool, document.createElement('choca-whiteboard'));
     }
-    if (el) {
-      el.style.display = '';
-      if (el.parentNode !== this._panelContainer) this._panelContainer.appendChild(el);
-    }
+    this._showOpenPanels();
   }
 
-  private _hidePanel(tool: ToolName): void {
-    const el = this._toolPanels.get(tool);
-    if (el) el.style.display = 'none';
+  private _showOpenPanels(): void {
+    const open = this._toolbar?.activeTools;
+    let anyOpen = false;
+    for (const [tool, el] of this._toolPanels) {
+      const isOpen = !!open?.has(tool) && this.hasAttribute(tool);
+      el.style.display = isOpen ? '' : 'none';
+      if (!isOpen) continue;
+      anyOpen = true;
+      if (!el.parentNode) this._panelContainer.appendChild(el);
+      // Without stack-pad the whiteboard is left alone: a page may give it a sum itself.
+      if (this._box && tool === 'whiteboard') this._passSum(el);
+    }
+    this._box?.classList.toggle('beside', anyOpen && this._wide);
   }
 
-  private _appendInputAnswer(): void {
+  /** Tells the whiteboard which sum is on screen: the one the child reads, never the hidden numbers. */
+  private _passSum(whiteboard: HTMLElement): void {
+    const q = this._question;
+    const sum = q?.format === 'text' ? stackSum(q.content.stem) : null;
+    const text = sum && `${sum.a} ${sum.op} ${sum.b}`;
+    // stack-pad goes first. A × or ÷ sum set without it is reported as unsupported.
+    whiteboard.toggleAttribute('stack-pad', true);
+    whiteboard.toggleAttribute('handwriting', this.hasAttribute('handwriting'));
+    if (whiteboard.getAttribute('math-expression') === text) return;
+    if (text) whiteboard.setAttribute('math-expression', text);
+    else whiteboard.removeAttribute('math-expression');
+  }
+
+  private _appendInputAnswer(root: Node): void {
     const q = this._question!;
     const inputEl = document.createElement('choca-answer-input') as HTMLElement & {
       format: string;
@@ -320,7 +397,7 @@ export class ChocablocQuestion extends HTMLElement {
       });
     }) as EventListener);
 
-    this._shadow.appendChild(inputEl);
+    root.appendChild(inputEl);
   }
 }
 

@@ -66,4 +66,31 @@ describe('<choca-toolbar>', () => {
     await frame();
     expect(el.shadowRoot!.querySelector('[part~="tool-btn-whiteboard"]')!.getAttribute('aria-pressed')).to.equal('true');
   });
+
+  it('activeTools presses and releases buttons, with no event', async () => {
+    const el = mount(`<choca-toolbar></choca-toolbar>`);
+    const toolbar = asToolbar(el);
+    let events = 0;
+    el.addEventListener('tool-toggled', () => { events++; });
+    toolbar.tools = ['whiteboard', 'calculator'];
+    toolbar.activeTools = new Set(['whiteboard'] as const);
+    const pressed = () => Array.from(el.shadowRoot!.querySelectorAll('button')).map((b) => b.getAttribute('aria-pressed'));
+    expect(pressed()).to.deep.equal(['true', 'false']);
+    toolbar.activeTools = new Set();
+    expect(pressed()).to.deep.equal(['false', 'false']);
+    expect(events).to.equal(0);
+  });
+
+  it('labels shows the word beside the icon, in a button at least 44 px tall', () => {
+    const el = mount(`<choca-toolbar></choca-toolbar>`);
+    const toolbar = asToolbar(el);
+    toolbar.tools = ['whiteboard'];
+    const btn = () => el.shadowRoot!.querySelector('button')!;
+    expect(btn().textContent).to.equal('');
+    expect(btn().getBoundingClientRect().height).to.equal(32);
+    toolbar.labels = true;
+    expect(btn().textContent).to.equal('Whiteboard');
+    expect(btn().getBoundingClientRect().height).to.be.at.least(44);
+    expect(getComputedStyle(btn()).webkitMaskImage).to.equal('none'); // the icon's mask would cut the word out
+  });
 });

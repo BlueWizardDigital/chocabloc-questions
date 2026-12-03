@@ -514,6 +514,16 @@ describe('Stack it tab', () => {
     expect(shown(canvas(el))).to.equal(true);
   });
 
+  it('setAttribute in either order opens the pad', async () => {
+    for (const order of [['stack-pad', 'math-expression'], ['math-expression', 'stack-pad']]) {
+      const el = mount(`<choca-whiteboard></choca-whiteboard>`);
+      for (const name of order) el.setAttribute(name, name === 'stack-pad' ? '' : '847 ÷ 6');
+      await settle();
+      expect(shown(pad(el))).to.equal(true);
+      expect(tab(el, 'stack').getAttribute('aria-pressed')).to.equal('true');
+    }
+  });
+
   it('with stack-pad and 5 + 7, no tabs', async () => {
     const el = mount(`<choca-whiteboard stack-pad math-expression="5 + 7"></choca-whiteboard>`);
     await settle();

@@ -365,3 +365,11 @@ Entry `chocabloc-questions/elements/stack-pad`. `:host([hidden])` is `display: n
 | `wb-tab` | A tab button. `data-tab` is `stack` or `draw`; the selected one has `aria-pressed="true"`. The tab colours follow `--cq-stack-ink` and `--cq-stack-ink-soft` |
 
 The pad on the Stack it tab draws no card of its own, so there is one card: the whiteboard's.
+
+## `<chocabloc-question>` tools
+
+| Attribute | Purpose |
+|-----------|---------|
+| `stack-pad` | Boolean. Gives the whiteboard the sum on screen, for its Stack it tab. From 900 px wide, an open whiteboard sits beside the question |
+| `handwriting` | Boolean. Passed on to the whiteboard, with `stack-pad` |
+| `tool-labels` | Boolean. Shows each tool's name beside its icon, in a button 44 px tall. Its colours are `--cq-stack-ink`, `--cq-stack-ink-soft`, `--cq-stack-key-bg` and `--cq-stack-key-border`, not the `--cq-tool-*` ones |

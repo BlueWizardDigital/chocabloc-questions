@@ -391,3 +391,242 @@ describe('<chocabloc-question> text-format stem contrast', () => {
     expect(getComputedStyle(prompt).color).to.equal('rgb(10, 20, 30)');
   });
 });
+
+type QuestionEl = HTMLElement & { question: unknown };
+type Board = HTMLElement & { strokeCount: number; setMathExpression(expr: string): void; hasMathTemplate: boolean };
+
+const textQ = (id: string, stem: string) => ({
+  id, skillIds: ['MISC'], format: 'text', content: { stem }, answer: '8', distractors: [{ value: '9', errorType: 'x' }],
+});
+
+/** A choices-only bank row, as the platform sends it. */
+const bankRow = (questionText: string, id = 'q1') => normalizeQuestion({
+  id, skillIds: ['INT-DIV'], format: 'division', difficulty: 'medium', questionText,
+  content: { operands: [847, 6], operation: 'division' },
+  choices: [{ value: '141 R1' }, { value: '140 R7' }, { value: '141' }, { value: '14 R1' }], answerToken: 'token',
+});
+
+const board = (el: HTMLElement) => el.shadowRoot!.querySelector<Board>('choca-whiteboard');
+const toolButton = (el: HTMLElement) => el.shadowRoot!.querySelector('choca-toolbar')!
+  .shadowRoot!.querySelector<HTMLButtonElement>('[part~="tool-btn-whiteboard"]')!;
+const isShown = (e: Element | null | undefined) => !!e && e.getClientRects().length > 0;
+const settle = () => new Promise((r) => setTimeout(r, 60));
+
+async function until(ready: () => unknown): Promise<void> {
+  for (let i = 0; i < 100 && !ready(); i++) await new Promise((r) => setTimeout(r, 10));
+  expect(!!ready()).to.equal(true);
+}
+
+async function openBoard(el: HTMLElement): Promise<Board> {
+  toolButton(el).click();
+  await until(() => isShown(board(el)));
+  return board(el)!;
+}
+
+function drawStroke(wb: Board): void {
+  const canvas = wb.shadowRoot!.querySelector('canvas')!;
+  for (const [type, at] of [['pointerdown', 10], ['pointermove', 50], ['pointerup', 50]] as const) {
+    canvas.dispatchEvent(new PointerEvent(type, { clientX: at, clientY: at, bubbles: true }));
+  }
+}
+
+describe('<chocabloc-question> open tools', () => {
+  async function mountOpen(question: unknown): Promise<{ el: QuestionEl; wb: Board }> {
+    const el = mount('<chocabloc-question whiteboard seed="1"></chocabloc-question>') as QuestionEl;
+    el.question = question;
+    const wb = await openBoard(el);
+    drawStroke(wb);
+    expect(wb.strokeCount).to.equal(1);
+    return { el, wb };
+  }
+
+  it('an open whiteboard stays open when the question redraws', async () => {
+    const { el, wb } = await mountOpen(textQ('A', '3 + 5'));
+    // Taking it out of the page, even to put it back at once, drops focus and restarts what is in it.
+    const taken: Node[] = [];
+    const watcher = new MutationObserver((all) => all.forEach((m) => taken.push(...m.removedNodes)));
+    watcher.observe(el.shadowRoot!, { childList: true, subtree: true });
+    el.setAttribute('answer-mode', 'review');
+    el.setAttribute('student-answer', '9');
+    await settle();
+    watcher.disconnect();
+    expect(taken.length).to.be.greaterThan(0);
+    expect(taken.some((n) => n.contains(wb))).to.equal(false);
+    expect(board(el)).to.equal(wb);
+    expect(isShown(wb)).to.equal(true);
+    expect(toolButton(el).getAttribute('aria-pressed')).to.equal('true');
+    expect(wb.strokeCount).to.equal(1);
+    expect(el.shadowRoot!.querySelectorAll('choca-choice-pad')).to.have.length(1);
+  });
+
+  it('setting the same question again keeps the work', async () => {
+    const { el, wb } = await mountOpen(textQ('A', '3 + 5'));
+    el.question = textQ('A', '3 + 5');
+    await settle();
+    expect(isShown(wb)).to.equal(true);
+    expect(toolButton(el).getAttribute('aria-pressed')).to.equal('true');
+    expect(wb.strokeCount).to.equal(1);
+    let detail: { toolsUsed?: string[] } = {};
+    el.addEventListener('answered', (e) => { detail = (e as CustomEvent).detail; });
+    el.shadowRoot!.querySelector('choca-choice-pad')!.shadowRoot!.querySelector('button')!.click();
+    await settle();
+    expect(detail.toolsUsed).to.deep.equal(['whiteboard']);
+  });
+
+  it('a new question starts clean', async () => {
+    for (const next of [textQ('B', '3 + 5'), textQ('A', '5 + 3')]) {
+      const { el, wb } = await mountOpen(textQ('A', '3 + 5'));
+      el.question = next;
+      await settle();
+      expect(isShown(board(el))).to.equal(false);
+      expect(toolButton(el).getAttribute('aria-pressed')).to.equal('false');
+      expect(wb.strokeCount).to.equal(0);
+      await openBoard(el);
+      expect(board(el)!.strokeCount).to.equal(0);
+    }
+  });
+
+  it('a whiteboard still loading when the next question comes does not open on it', async () => {
+    const el = mount('<chocabloc-question whiteboard></chocabloc-question>') as QuestionEl;
+    el.question = textQ('A', '3 + 5');
+    toolButton(el).click();
+    el.question = textQ('B', '4 + 4');
+    await settle();
+    expect(isShown(board(el))).to.equal(false);
+  });
+
+  it('turning the whiteboard off hides it, and the question stays', async () => {
+    const { el, wb } = await mountOpen(textQ('A', '3 + 5'));
+    el.removeAttribute('whiteboard');
+    expect(isShown(wb)).to.equal(false);
+    expect(el.shadowRoot!.querySelector('choca-toolbar')).to.equal(null);
+    expect(el.shadowRoot!.querySelectorAll('choca-choice-pad')).to.have.length(1);
+  });
+});
+
+describe('<chocabloc-question> Stack it', () => {
+  const tabs = (wb: Board) => Array.from(wb.shadowRoot!.querySelectorAll('[part="wb-tab"]')).map((t) => t.textContent);
+  const pad = (wb: Board) => wb.shadowRoot!.querySelector('choca-stack-pad');
+  const panels = (el: HTMLElement) => el.shadowRoot!.querySelector('[part="tool-panels"]')!.getBoundingClientRect();
+  const questionBox = (el: HTMLElement) => el.shadowRoot!.querySelector('[part="container"]')!.getBoundingClientRect();
+
+  function mountAt(width: number, attrs: string, question: unknown): QuestionEl {
+    const el = mount(`<div style="width:${width}px"><chocabloc-question ${attrs}></chocabloc-question></div>`)
+      .firstElementChild as QuestionEl;
+    el.question = question;
+    return el;
+  }
+
+  it('passes the sum on', async () => {
+    const el = mountAt(1200, 'whiteboard stack-pad handwriting', bankRow('847 ÷ 6 = ?'));
+    const errors: Event[] = [];
+    el.addEventListener('choca-whiteboard-math-error', (e) => errors.push(e));
+    const wb = await openBoard(el);
+    await until(() => isShown(pad(wb)));
+    expect(tabs(wb)).to.deep.equal(['Stack it', 'Draw']);
+    expect(pad(wb)!.getAttribute('math-expression')).to.equal('847 ÷ 6');
+    expect(pad(wb)!.hasAttribute('handwriting')).to.equal(true);
+    expect(errors).to.have.length(0);
+  });
+
+  it('the next question brings its own sum, or none', async () => {
+    const el = mountAt(1200, 'whiteboard stack-pad', bankRow('847 ÷ 6 = ?'));
+    const wb = await openBoard(el);
+    await until(() => isShown(pad(wb)));
+    el.question = bankRow('What is 4,785 + 2,346?', 'q2');
+    await openBoard(el);
+    await until(() => isShown(pad(wb)));
+    expect(pad(wb)!.getAttribute('math-expression')).to.equal('4785 + 2346');
+    el.question = bankRow('3 + 4 = ?', 'q3');
+    await openBoard(el);
+    await settle();
+    expect(tabs(wb)).to.deep.equal([]);
+    expect(wb.hasMathTemplate).to.equal(false);
+  });
+
+  it('a story problem gets no pad', async () => {
+    const el = mountAt(1200, 'whiteboard stack-pad', bankRow('Six friends share 847 stickers. How many each?'));
+    const wb = await openBoard(el);
+    await settle();
+    expect(tabs(wb)).to.deep.equal([]);
+  });
+
+  it('turning stack-pad on or off reaches an open whiteboard, and keeps the drawing', async () => {
+    const el = mountAt(1200, 'whiteboard', bankRow('847 ÷ 6 = ?'));
+    const wb = await openBoard(el);
+    drawStroke(wb);
+    el.setAttribute('stack-pad', '');
+    await until(() => isShown(pad(wb)));
+    el.removeAttribute('stack-pad');
+    await settle();
+    expect(tabs(wb)).to.deep.equal([]);
+    expect(isShown(wb)).to.equal(true);
+    expect(wb.strokeCount).to.equal(1);
+  });
+
+  it('sits beside the question when there is room', async () => {
+    const el = mountAt(1200, 'whiteboard stack-pad', bankRow('847 ÷ 6 = ?'));
+    await openBoard(el);
+    await until(() => panels(el).left >= questionBox(el).right);
+    expect(panels(el).top).to.be.lessThan(questionBox(el).bottom);
+
+    const parent = el.parentElement!;
+    parent.style.width = '600px';
+    await until(() => panels(el).bottom <= questionBox(el).top);
+    parent.style.width = '899px';
+    await settle();
+    expect(panels(el).bottom <= questionBox(el).top).to.equal(true);
+    parent.style.width = '900px';
+    await until(() => panels(el).left >= questionBox(el).right);
+
+    toolButton(el).click();
+    await settle();
+    expect(questionBox(el).width).to.equal(900); // closed: the question has the room back
+  });
+
+  it('turning the whiteboard off gives the question the room back', async () => {
+    const el = mountAt(1200, 'whiteboard stack-pad', bankRow('847 ÷ 6 = ?'));
+    await openBoard(el);
+    await until(() => questionBox(el).width < 700);
+    el.removeAttribute('whiteboard'); // a page does this when the next question needs no whiteboard
+    expect(questionBox(el).width).to.equal(1200);
+  });
+
+  it('a drawn question and a typed answer stay together beside the whiteboard', async () => {
+    const el = mountAt(1200, 'whiteboard stack-pad answer-mode="input"', {
+      id: 'G', skillIds: ['G'], format: 'geometry_attributes', imageType: 'shape_2d',
+      content: { attribute: 'no sides and no corners' }, answer: 'circle', distractors: [],
+    });
+    await openBoard(el);
+    const drawn = el.shadowRoot!.querySelector('choca-canvas-question')!;
+    const input = el.shadowRoot!.querySelector('choca-answer-input')!;
+    await until(() => panels(el).left >= drawn.getBoundingClientRect().right);
+    expect(input.getBoundingClientRect().top - drawn.getBoundingClientRect().bottom).to.be.within(0, 1);
+  });
+
+  it('tool-labels shows the word', async () => {
+    const el = mountAt(600, 'whiteboard tool-labels', bankRow('847 ÷ 6 = ?'));
+    expect(toolButton(el).textContent).to.equal('Whiteboard');
+    expect(toolButton(el).getBoundingClientRect().height).to.be.at.least(44);
+    el.removeAttribute('tool-labels');
+    expect(toolButton(el).textContent).to.equal('');
+    expect(toolButton(el).getBoundingClientRect().height).to.equal(32);
+  });
+
+  it('without the new attributes the box is as it was', async () => {
+    const el = mountAt(1200, 'whiteboard', bankRow('847 ÷ 6 = ?'));
+    const errors: Event[] = [];
+    el.addEventListener('choca-whiteboard-math-error', (e) => errors.push(e));
+    const wb = await openBoard(el);
+    await settle();
+    expect(Array.from(el.shadowRoot!.children).map((c) => c.getAttribute('part') ?? c.localName))
+      .to.deep.equal(['choca-toolbar', 'tool-panels', 'style', 'container']);
+    expect(wb.getAttributeNames().filter((n) => n !== 'style')).to.deep.equal([]);
+    expect(panels(el).bottom <= questionBox(el).top).to.equal(true);
+    expect(errors).to.have.length(0);
+    // A page may give the whiteboard a sum itself. It stays through a redraw.
+    wb.setMathExpression('23 + 45');
+    el.setAttribute('answer-mode', 'review');
+    expect(wb.hasMathTemplate).to.equal(true);
+  });
+});

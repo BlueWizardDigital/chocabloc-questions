@@ -19,6 +19,7 @@ export class ChocaToolbar extends HTMLElement {
   private _shadow: ShadowRoot;
   private _tools: ToolName[] = [];
   private _active = new Set<ToolName>();
+  private _labels = false;
   private _container: HTMLElement;
 
   constructor() {
@@ -40,6 +41,22 @@ export class ChocaToolbar extends HTMLElement {
         background-color: var(--cq-tool-icon-active, #4a90d9);
         outline: 2px solid var(--cq-tool-icon-active, #4a90d9); outline-offset: 1px;
       }
+      .labels { padding-bottom: 14px; } /* labels: a button with a word, so no icon mask over it */
+      .labels [part~="tool-btn"] {
+        display: flex; align-items: center; gap: 6px; width: auto; height: 44px; padding: 0 10px;
+        font: 600 16px 'Fredoka', 'Nunito', system-ui, sans-serif; color: var(--cq-stack-ink-soft, #4A5878);
+        background: var(--cq-stack-key-bg, #fff);
+        border: 2px solid var(--cq-stack-key-border, #DCE3EE); border-radius: 12px;
+        mask-image: none; -webkit-mask-image: none;
+      }
+      .labels [part~="tool-btn"]::before {
+        content: ''; width: 22px; height: 22px; background: currentColor;
+        mask: var(--_icon) center / contain no-repeat; -webkit-mask: var(--_icon) center / contain no-repeat;
+      }
+      .labels [aria-pressed="true"] {
+        outline: none; color: #fff;
+        background: var(--cq-stack-ink, #1C2B45); border-color: var(--cq-stack-ink, #1C2B45);
+      }
       [part~="tool-btn"]:focus-visible {
         outline: 2px solid var(--cq-focus-ring, currentColor); outline-offset: 2px;
       }
@@ -51,6 +68,16 @@ export class ChocaToolbar extends HTMLElement {
 
   set tools(v: ToolName[]) { this._tools = v; this._render(); }
   get tools(): ToolName[] { return this._tools; }
+  /** Shows each tool's name beside its icon, in a bigger button. */
+  set labels(v: boolean) {
+    if (v === this._labels) return;
+    this._labels = v;
+    this._container.classList.toggle('labels', v);
+    this._render();
+  }
+  get labels(): boolean { return this._labels; }
+  /** Presses these buttons and lets the others go. Fires no events. */
+  set activeTools(v: Set<ToolName>) { this._active = new Set(v); this._render(); }
   get activeTools(): Set<ToolName> { return new Set(this._active); }
 
   private _render(): void {
@@ -61,6 +88,7 @@ export class ChocaToolbar extends HTMLElement {
       btn.setAttribute('part', `tool-btn tool-btn-${meta.partSuffix}`);
       btn.type = 'button';
       btn.setAttribute('aria-label', meta.label);
+      if (this._labels) btn.textContent = meta.label;
       btn.setAttribute('aria-pressed', String(this._active.has(tool)));
       btn.style.setProperty('--_icon', meta.icon);
       btn.addEventListener('click', () => {
