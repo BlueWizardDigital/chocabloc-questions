@@ -206,7 +206,7 @@ export class ChocaWhiteboard extends HTMLElement {
         background: #F4F1EA; border-radius: 999px;
       }
       [part="wb-tab"] {
-        font: inherit; font-size: 16px; font-weight: 600; min-width: 72px; min-height: 40px; padding: 0 14px;
+        font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-size: 16px; font-weight: 600; min-width: 72px; min-height: 40px; padding: 0 14px;
         border: 0; border-radius: 999px; cursor: pointer; background: transparent;
         color: var(--cq-stack-ink-soft, #4A5878);
       }
