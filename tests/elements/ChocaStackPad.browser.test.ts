@@ -315,8 +315,11 @@ describe('<choca-stack-pad>', () => {
       }
     });
 
-    it('fits a phone, even the widest', async () => {
-      for (const sum of ['4.19 + 85.66', '12345 + 0.123']) {
+    // The widest decimal sums it takes are no wider than the widest whole sum.
+    const widest = ['1.234 + 9.999', '99.99 + 99.99', '999.9 + 99.9'];
+
+    it('fits a phone, with columns as wide as the widest whole sum', async () => {
+      for (const sum of widest) {
         const pad = await mount(sum, 288);
         const panel = $(pad, '[part="sp-panel"]');
         expect(pad.scrollWidth, sum).to.be.at.most(pad.clientWidth);
@@ -324,10 +327,26 @@ describe('<choca-stack-pad>', () => {
         expect(panel.getBoundingClientRect().width, sum).to.be.at.most(288);
         for (const b of $$(pad, '[part="sp-box"]:not(.small)'))
           expect(b.offsetHeight).to.be.at.least(44);
+        for (const slot of $$(pad, '.slot'))
+          expect(slot.getBoundingClientRect().width, sum).to.be.at.least(35);
       }
-      // A sum from the bank is no wider than the widest whole sum.
-      const slot = $(await mount('4.19 + 85.66', 288), '.slot').getBoundingClientRect().width;
-      expect(slot).to.be.at.least(35);
+    });
+
+    it('keeps the columns at least 35 px wide beside the keys', async () => {
+      for (const sum of widest) {
+        const pad = await mount(sum, 560);
+        expect($(pad, '[part="sp-panel"]').classList.contains('narrow'), sum).to.equal(false);
+        for (const slot of $$(pad, '.slot'))
+          expect(slot.getBoundingClientRect().width, sum).to.be.at.least(35);
+      }
+    });
+
+    it('draws nothing for a decimal sum wider than that', async () => {
+      for (const sum of ['12345 + 0.123', '123.45 + 9.9', '12.345 + 6.78']) {
+        const pad = await mount(sum);
+        // A boolean: on failure chai would try to print the whole panel element.
+        expect(!!$(pad, '[part="sp-panel"]'), sum).to.equal(false);
+      }
     });
   });
 

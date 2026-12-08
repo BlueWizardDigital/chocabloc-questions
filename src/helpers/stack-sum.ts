@@ -13,6 +13,11 @@ const NUMBER = /^(0|[1-9]\d*)(\.\d{1,3})?$/;
 /** Digits, the point not counted. */
 const digits = (n: string): number => n.replace('.', '').length;
 const MAX_ADD_DIGITS = 5;
+/**
+ * The widest whole part plus the most decimal places, so a decimal pad is no wider than the
+ * widest whole one. It also keeps each decimal number inside the 5-digit and 3-place rules.
+ */
+const MAX_DECIMAL_COLUMNS = 4;
 const MAX_MUL_LONG = 3;
 const MAX_MUL_SHORT = 2;
 const MAX_DIV_DIVIDEND = 3;
@@ -51,11 +56,18 @@ function sized(sum: StackSum): StackSum | null {
   if (!NUMBER.test(a) || !NUMBER.test(b)) return null;
   if (Math.max(digits(a), digits(b)) < 2) return null; // one number needs two digits
 
-  if (op === '+') {
-    return digits(a) <= MAX_ADD_DIGITS && digits(b) <= MAX_ADD_DIGITS ? sum : null;
+  const [aWhole = '', aDecimals] = a.split('.');
+  const [bWhole = '', bDecimals] = b.split('.');
+  if (aDecimals !== undefined || bDecimals !== undefined) {
+    // The pad lays decimals out for + only so far.
+    if (op !== '+') return null;
+    const wide = Math.max(aWhole.length, bWhole.length);
+    const places = Math.max(aDecimals?.length ?? 0, bDecimals?.length ?? 0);
+    return wide + places <= MAX_DECIMAL_COLUMNS ? sum : null;
   }
-  // The pad lays decimals out for + only so far.
-  if (`${a}${b}`.includes('.')) return null;
+  if (op === '+') {
+    return a.length <= MAX_ADD_DIGITS && b.length <= MAX_ADD_DIGITS ? sum : null;
+  }
   if (op === '-') {
     if (a.length > MAX_ADD_DIGITS || b.length > MAX_ADD_DIGITS) return null;
     return Number(a) >= Number(b) ? sum : null;

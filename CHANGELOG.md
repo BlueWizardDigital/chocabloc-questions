@@ -9,8 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Decimal addition on the Stack it pad** (minor, Trello 512): `stackSum` now accepts a + sum where at least one
   number has a decimal part, such as `0.76 + 31.8 = ?` or `12.3 + 28 = ?`. Each number has no extra zeros in front
-  (`0` is fine, `05.3` is not), up to 3 decimal places and up to 5 digits, the point not counted. `a` and `b` keep the
-  point. −, × and ÷ with decimals are still refused, and whole-number sums are unchanged. The pad lines the points up
+  (`0` is fine, `05.3` is not), and the widest whole part's digits plus the most decimal places come to at most 4, so
+  a decimal pad is no wider than the widest whole one (`1.234 + 5.6` is in; `123.45 + 9.9`, `12.345 + 6.78` and
+  `12345 + 0.123` are not). `a` and `b` keep the point. −, × and ÷ with decimals are still refused, and whole-number
+  sums are unchanged. The pad lines the points up
   in a column of their own, draws the answer's point for the kid (a point, not a box), and shows a faint placeholder 0
   for an empty decimal place and a faint placeholder point beside a whole number. Placeholders use
   `--cq-stack-ink-faint` and are named "Placeholder 0" and "Placeholder point" for screen readers. There are no carry

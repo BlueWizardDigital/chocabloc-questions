@@ -315,7 +315,9 @@ describe('buildLayout, decimal addition', () => {
     ]);
   });
 
-  it.each(['12345 + 0.123', '1234.5 + 99.999', '0.5 + 0.3'])('is a full grid for %s', (t) => {
+  const widest = ['1.234 + 9.999', '99.99 + 99.99', '999.9 + 99.9', '0.5 + 0.3'];
+
+  it.each(widest)('is a full grid for %s', (t) => {
     const l = L(t);
     for (const r of l.rows) expect(r.cells).toHaveLength(l.columns);
     const cells = l.rows.flatMap((r) => r.cells);
@@ -328,5 +330,9 @@ describe('buildLayout, decimal addition', () => {
     expect(answerBoxes).toHaveLength(l.order.length);
     for (const c of l.rows[0]!.cells)
       if (c) expect(l.groups[(c as { group: string }).group]).toBeDefined();
+  });
+
+  it.each(widest)('is no wider than the widest whole sum: %s', (t) => {
+    expect(L(t).columns).toBeLessThanOrEqual(L('99999 + 99999').columns);
   });
 });

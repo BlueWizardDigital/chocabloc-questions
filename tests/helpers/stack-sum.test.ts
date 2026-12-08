@@ -17,11 +17,13 @@ const ok: [string, StackSum][] = [
   ['28 + 12.3', { op: '+', a: '28', b: '12.3' }],
   ['4.5 + 12', { op: '+', a: '4.5', b: '12' }],
   ['0.5 + 0.3', { op: '+', a: '0.5', b: '0.3' }], // two digits, the point not counted
-  ['1.234 + 5.6', { op: '+', a: '1.234', b: '5.6' }],
-  ['123.45 + 99.999', { op: '+', a: '123.45', b: '99.999' }],
-  ['What is 1,234.5 + 6.78?', { op: '+', a: '1234.5', b: '6.78' }],
+  ['What is 4.19 + 85.66?', { op: '+', a: '4.19', b: '85.66' }],
   ['0.76+31.8=?', { op: '+', a: '0.76', b: '31.8' }],
   ['2.50 + 1.2', { op: '+', a: '2.50', b: '1.2' }],
+  // At most 4 columns of digits: the widest whole part and the most decimal places.
+  ['1.234 + 5.6', { op: '+', a: '1.234', b: '5.6' }], // 1 + 3
+  ['85.66 + 99.99', { op: '+', a: '85.66', b: '99.99' }], // 2 + 2
+  ['999.9 + 0.1', { op: '+', a: '999.9', b: '0.1' }], // 3 + 1
 ];
 
 const no = [
@@ -33,6 +35,12 @@ const no = [
   '6 ÷ 84',
   '-12 + 40',
   // Decimals: no extra zeros in front, 3 places, 5 digits, and only for +.
+  // And no wider than the widest whole sum: whole part + decimal places at most 4.
+  '123.45 + 9.9',
+  '12.345 + 6.78',
+  '12345 + 0.123',
+  '1234.5 + 6',
+  'What is 1,234.5 + 6.78?',
   '05.3 + 1.2',
   '00.5 + 1.2',
   '1.2345 + 1.2',
