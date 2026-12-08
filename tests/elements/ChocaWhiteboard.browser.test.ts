@@ -153,6 +153,31 @@ describe('math template', () => {
     expect((detail as Record<string, unknown>).reason).to.equal('empty-expression');
   });
 
+  it("drops the last sum's columns when the next can't be laid out, and still reports why", async () => {
+    for (const [next, reason] of [
+      ['24 × 13', 'unsupported-layout'],
+      ['garbage', 'parse-failed'],
+      ['', 'empty-expression'],
+    ]) {
+      const el = mount(`<choca-whiteboard></choca-whiteboard>`);
+      await frame();
+      const reasons: string[] = [];
+      let templateAtEvent: boolean | null = null;
+      el.addEventListener('choca-whiteboard-math-error', ((e: CustomEvent) => {
+        reasons.push(e.detail.reason);
+        templateAtEvent = asWb(el).hasMathTemplate;
+      }) as EventListener);
+      asWb(el).setMathExpression('345 + 278');
+      expect(asWb(el).hasMathTemplate, next).to.equal(true);
+      asWb(el).setMathExpression(next);
+      expect(reasons, next).to.deep.equal([reason]);
+      expect(asWb(el).hasMathTemplate, next).to.equal(false);
+      expect(templateAtEvent, `${next}: gone before the event`).to.equal(false);
+      const math = el.shadowRoot!.querySelector<HTMLElement>('[data-tool="math"]')!;
+      expect([math.style.display, math.getAttribute('aria-pressed')], next).to.deep.equal(['none', 'false']);
+    }
+  });
+
   it('clearMathTemplate removes template', async () => {
     const el = mount(`<choca-whiteboard></choca-whiteboard>`);
     await frame();
@@ -530,6 +555,16 @@ describe('Stack it tab', () => {
     expect(tabs(el)).to.have.length(0);
     expect(shown(canvas(el))).to.equal(true);
     expect(asWb(el).hasMathTemplate).to.equal(true);
+  });
+
+  it('a decimal + sum opens on Stack it, and keeps the Math template on the Draw tab', async () => {
+    const el = mount(`<choca-whiteboard stack-pad math-expression="0.76 + 31.8"></choca-whiteboard>`);
+    const seen = errors(el);
+    await settle();
+    expect(shown(pad(el))).to.equal(true);
+    expect(pad(el)!.shadowRoot!.querySelectorAll('.point').length).to.equal(3);
+    expect(asWb(el).hasMathTemplate).to.equal(true);
+    expect(seen).to.deep.equal([]);
   });
 
   it('a + sum keeps the Math template on the Draw tab', async () => {

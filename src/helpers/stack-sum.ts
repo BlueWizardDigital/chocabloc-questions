@@ -2,14 +2,16 @@ import { parseMathExpression } from './stacked-math';
 
 export interface StackSum {
   op: '+' | '-' | '×' | '÷';
-  /** The top or divided number, as typed, without commas. */
+  /** The top or divided number, as typed, without commas. A decimal keeps its point. */
   a: string;
-  /** The bottom number or the divisor, as typed, without commas. */
+  /** The bottom number or the divisor, as typed, without commas. A decimal keeps its point. */
   b: string;
 }
 
-/** A whole number with no extra zeros in front. */
-const WHOLE = /^(0|[1-9]\d*)$/;
+/** A whole number with no extra zeros in front, and up to 3 decimal places. */
+const NUMBER = /^(0|[1-9]\d*)(\.\d{1,3})?$/;
+/** Digits, the point not counted. */
+const digits = (n: string): number => n.replace('.', '').length;
 const MAX_ADD_DIGITS = 5;
 const MAX_MUL_LONG = 3;
 const MAX_MUL_SHORT = 2;
@@ -32,7 +34,7 @@ export function stackSum(text: string): StackSum | null {
     .replace(/\s*=\s*$/, '')
     .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
     .replace(/−/g, '-')
-    .replace(/^(\d+)\s*([+\-x×*÷/])\s*(\d+)$/, '$1 $2 $3');
+    .replace(/^(\d+(?:\.\d+)?)\s*([+\-x×*÷/])\s*(\d+(?:\.\d+)?)$/, '$1 $2 $3');
 
   const layout = parseMathExpression(cleaned);
   if (!layout) return null;
@@ -46,12 +48,14 @@ export function stackSum(text: string): StackSum | null {
 
 function sized(sum: StackSum): StackSum | null {
   const { op, a, b } = sum;
-  if (!WHOLE.test(a) || !WHOLE.test(b)) return null;
-  if (Math.max(a.length, b.length) < 2) return null; // one number needs two digits
+  if (!NUMBER.test(a) || !NUMBER.test(b)) return null;
+  if (Math.max(digits(a), digits(b)) < 2) return null; // one number needs two digits
 
   if (op === '+') {
-    return a.length <= MAX_ADD_DIGITS && b.length <= MAX_ADD_DIGITS ? sum : null;
+    return digits(a) <= MAX_ADD_DIGITS && digits(b) <= MAX_ADD_DIGITS ? sum : null;
   }
+  // The pad lays decimals out for + only so far.
+  if (`${a}${b}`.includes('.')) return null;
   if (op === '-') {
     if (a.length > MAX_ADD_DIGITS || b.length > MAX_ADD_DIGITS) return null;
     return Number(a) >= Number(b) ? sum : null;

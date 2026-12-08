@@ -5,6 +5,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Decimal addition on the Stack it pad** (minor, Trello 512): `stackSum` now accepts a + sum where at least one
+  number has a decimal part, such as `0.76 + 31.8 = ?` or `12.3 + 28 = ?`. Each number has no extra zeros in front
+  (`0` is fine, `05.3` is not), up to 3 decimal places and up to 5 digits, the point not counted. `a` and `b` keep the
+  point. −, × and ÷ with decimals are still refused, and whole-number sums are unchanged. The pad lines the points up
+  in a column of their own, draws the answer's point for the kid (a point, not a box), and shows a faint placeholder 0
+  for an empty decimal place and a faint placeholder point beside a whole number. Placeholders use
+  `--cq-stack-ink-faint` and are named "Placeholder 0" and "Placeholder point" for screen readers. There are no carry
+  boxes over the point, and screen readers hear tenths, hundredths and thousandths. No new parts or variables.
+
+### Fixed
+
+- **The whiteboard drops the last sum's columns** (Trello 512): when `setMathExpression` got an empty text, a text that
+  doesn't parse, or a sum the Draw tab can't lay out (× and ÷ without the pad), the previous sum's template stayed on
+  the canvas. So `345 + 278` then `24 × 13` still showed the + columns. The template now goes before
+  `choca-whiteboard-math-error` fires, with the same `reason` as before.
+
 ## [0.7.0-beta.9] — 2026-12-08
 
 **Minor** (Trello 512): the Stack it pad, the number writer and the handwriting reader; nothing renamed or removed.

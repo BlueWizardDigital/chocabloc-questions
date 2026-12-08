@@ -185,6 +185,42 @@ describe('erase and next', () => {
   });
 });
 
+describe('decimal addition', () => {
+  const dec = L('0.76 + 31.8');
+
+  it('starts on the rightmost answer box', () => {
+    expect(startState(dec).active).toBe('a5');
+  });
+  it('fills right to left and steps over the point', () => {
+    let s = startState(dec);
+    const went: string[] = [s.active];
+    for (const d of '6532') {
+      s = press(dec, s, d);
+      went.push(s.active);
+    }
+    expect(went).toEqual(['a5', 'a4', 'a2', 'a1', 'a0']);
+    expect(s.values).toEqual({ a5: '6', a4: '5', a2: '3', a1: '2' });
+  });
+  it('next steps over the point', () => {
+    expect(next(dec, select(dec, startState(dec), 'a4')).active).toBe('a2');
+  });
+  it('erase on an empty box goes back over the point', () => {
+    expect(erase(dec, select(dec, startState(dec), 'a2')).active).toBe('a4');
+  });
+  it('a carry into the ones gives the highlight back', () => {
+    const s = press(dec, select(dec, select(dec, startState(dec), 'a4'), 'c2'), '1');
+    expect([s.values['c2'], s.active]).toEqual(['1', 'a4']);
+  });
+  it('writes one digit per box, as in whole addition', () => {
+    expect(write(dec, startState(dec), '13')).toBeNull();
+    expect(write(dec, startState(dec), '6')!.active).toBe('a4');
+  });
+  it('a whole number beside a decimal: 12.3 + 28', () => {
+    const mix = L('12.3 + 28');
+    expect(next(mix, startState(mix)).active).toBe('a2');
+  });
+});
+
 describe('move', () => {
   it('goes up to the nearest carry box', () => {
     expect(move(add, startState(add), 'up').active).toBe('c3');
@@ -201,6 +237,17 @@ describe('move', () => {
   });
   it('goes down from a carry box', () => {
     expect(move(add, select(add, startState(add), 'c3'), 'down').active).toBe('a3');
+  });
+  it('skips the point, left and right', () => {
+    const dec = L('0.76 + 31.8'); // the point is column 3
+    expect(move(dec, select(dec, startState(dec), 'a4'), 'left').active).toBe('a2');
+    expect(move(dec, select(dec, startState(dec), 'a2'), 'right').active).toBe('a4');
+  });
+  it('goes up to the carry over the same column, either side of the point', () => {
+    const dec = L('0.76 + 31.8');
+    expect(move(dec, select(dec, startState(dec), 'a2'), 'up').active).toBe('c2');
+    expect(move(dec, select(dec, startState(dec), 'a4'), 'up').active).toBe('c4');
+    expect(move(dec, startState(dec), 'up').active, 'from the rightmost box').toBe('c4');
   });
   it('treats a division row as one stop', () => {
     const s = select(div, startState(div), 't1');

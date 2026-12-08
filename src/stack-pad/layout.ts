@@ -1,11 +1,13 @@
 import type { StackSum } from '../helpers/stack-sum';
 
 export type Tone = 'gold' | 'teal' | 'grape' | 'orange';
+// placeholder: a faint 0 or point that only holds a place, never part of the number typed.
 export type PadCell =
-  | { kind: 'given'; id: string; digit: string; borrow?: string } // borrow: the group above it
+  | { kind: 'given'; id: string; digit: string; borrow?: string; placeholder?: true } // borrow: the group above it
   | { kind: 'box'; group: string; place: number } // place 0 is the group's rightmost box
   | { kind: 'drop'; group: string; from: string; digit: string } // from: the given cell it copies
   | { kind: 'text'; text: string }
+  | { kind: 'point'; placeholder?: true }
   | null;
 
 /**
@@ -41,6 +43,7 @@ export interface PadLayout {
 
 const PLACES = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands'];
 export const placeName = (fromRight: number): string => PLACES[fromRight] ?? `place ${fromRight}`;
+const DECIMAL_PLACES = ['tenths', 'hundredths', 'thousandths'];
 const MINUS = '−';
 
 /** Builds the rows and groups from the two numbers only. It never works out the answer. */
@@ -70,16 +73,18 @@ class Builder {
     this.groups[id] = { max: 1, advanceAt: 1, ...g };
   }
 
-  /** A row of one-digit boxes, one group per column. */
+  /** A row of one-digit boxes, one group per column, and none in column `skip`. */
   boxRow(
     prefix: string,
     from: number,
     to: number,
     label: (col: number) => string,
     extra: Partial<PadRow> = {},
+    skip?: number,
   ): void {
     const cells = this.blank();
     for (let col = from; col <= to; col++) {
+      if (col === skip) continue;
       this.group(`${prefix}${col}`, { label: label(col) });
       cells[col] = { kind: 'box', group: `${prefix}${col}`, place: 0 };
     }
@@ -105,6 +110,29 @@ class Builder {
     this.rows.push({ cells, ...extra });
   }
 
+  /**
+   * A number lined up on the point's column. In a decimal sum, a decimal place the number lacks
+   * gets a placeholder 0, and a whole number a placeholder point. A whole sum's point column is
+   * just past the right edge, so its numbers are right-aligned as in `givenRow`.
+   */
+  numberRow(num: string, idPrefix: string, point: number, extra: Partial<PadRow> = {}): void {
+    const [whole = '', decimals = ''] = num.split('.');
+    const cells = this.blank();
+    for (let col = point - whole.length; col < this.columns; col++) {
+      const id = `${idPrefix}${col}`;
+      const digit = col < point ? whole[col - point + whole.length] : decimals[col - point - 1];
+      cells[col] =
+        col === point
+          ? decimals
+            ? { kind: 'point' }
+            : { kind: 'point', placeholder: true }
+          : digit
+            ? { kind: 'given', id, digit }
+            : { kind: 'given', id, digit: '0', placeholder: true };
+    }
+    this.rows.push({ cells, ...extra });
+  }
+
   done(order: string[]): PadLayout {
     return { columns: this.columns, rows: this.rows, groups: this.groups, order };
   }
@@ -113,14 +141,26 @@ class Builder {
 const answerOrder = (prefix: string, n: number): string[] =>
   Array.from({ length: n }, (_, i) => `${prefix}${n - 1 - i}`);
 
+/**
+ * Places are counted from the point's column, never from the right edge. A decimal sum gives the
+ * point a column of its own with no box over or under it. A whole sum's point is just past the
+ * right edge, which is the layout whole addition always had.
+ */
 function addition({ a, b }: StackSum): PadLayout {
-  const n = Math.max(a.length, b.length) + 1;
+  const [aWhole = '', aDecimals = ''] = a.split('.');
+  const [bWhole = '', bDecimals = ''] = b.split('.');
+  const decimals = Math.max(aDecimals.length, bDecimals.length);
+  const point = Math.max(aWhole.length, bWhole.length) + 1; // + 1: the column the last carry makes
+  const n = decimals ? point + 1 + decimals : point;
+  const place = (col: number): string =>
+    col < point ? placeName(point - 1 - col) : DECIMAL_PLACES[col - point - 1]!;
   const bd = new Builder(n);
-  bd.boxRow('c', 0, n - 2, (c) => `Carry, ${placeName(n - 1 - c)}`, { small: true, tone: 'gold' });
-  bd.givenRow(a, 'g');
-  bd.givenRow(b, 'h', { gutter: '+', line: [0, n - 1] });
-  bd.boxRow('a', 0, n - 1, (c) => `Answer, ${placeName(n - 1 - c)}`);
-  return bd.done(answerOrder('a', n));
+  bd.boxRow('c', 0, n - 2, (c) => `Carry, ${place(c)}`, { small: true, tone: 'gold' }, point);
+  bd.numberRow(a, 'g', point);
+  bd.numberRow(b, 'h', point, { gutter: '+', line: [0, n - 1] });
+  bd.boxRow('a', 0, n - 1, (c) => `Answer, ${place(c)}`, {}, point);
+  if (decimals) bd.rows[3]!.cells[point] = { kind: 'point' }; // given, not a box
+  return bd.done(answerOrder('a', n).filter((g) => g !== `a${point}`));
 }
 
 function subtraction({ a, b }: StackSum): PadLayout {

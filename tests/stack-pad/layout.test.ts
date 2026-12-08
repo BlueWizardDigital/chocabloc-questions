@@ -122,7 +122,211 @@ describe('buildLayout', () => {
       ['5203 - 1876', '3327'],
       ['47 × 36', '1692'],
       ['847 ÷ 6', '141'],
+      ['0.76 + 31.8', '3256'],
+      ['0.76 + 31.8', '32.56'],
+      ['12.3 + 28', '403'],
+      ['12.3 + 28', '40.3'],
+      ['4.19 + 85.66', '8985'],
+      ['4.19 + 85.66', '89.85'],
+      ['1.234 + 5.6', '6834'],
+      ['1.234 + 5.6', '6.834'],
     ];
-    for (const [t, ans] of banned) expect(JSON.stringify(L(t))).not.toContain(ans);
+    for (const [t, ans] of banned) expect(JSON.stringify(L(t)), t).not.toContain(ans);
+  });
+
+  it('lays out whole addition exactly as before decimals', () => {
+    const box = (group: string) => ({ kind: 'box', group, place: 0 });
+    const given = (id: string, digit: string) => ({ kind: 'given', id, digit });
+    const g = (label: string) => ({ max: 1, advanceAt: 1, label });
+    expect(L('47 + 368')).toStrictEqual({
+      columns: 4,
+      rows: [
+        { cells: [box('c0'), box('c1'), box('c2'), null], small: true, tone: 'gold' },
+        { cells: [null, null, given('g2', '4'), given('g3', '7')] },
+        {
+          cells: [null, given('h1', '3'), given('h2', '6'), given('h3', '8')],
+          gutter: '+',
+          line: [0, 3],
+        },
+        { cells: [box('a0'), box('a1'), box('a2'), box('a3')] },
+      ],
+      groups: {
+        c0: g('Carry, thousands'),
+        c1: g('Carry, hundreds'),
+        c2: g('Carry, tens'),
+        a0: g('Answer, thousands'),
+        a1: g('Answer, hundreds'),
+        a2: g('Answer, tens'),
+        a3: g('Answer, ones'),
+      },
+      order: ['a3', 'a2', 'a1', 'a0'],
+    });
+  });
+});
+
+describe('buildLayout, decimal addition', () => {
+  const labels = (t: string, prefix: string) =>
+    Object.fromEntries(
+      Object.entries(L(t).groups)
+        .filter(([id]) => id[0] === prefix)
+        .map(([id, g]) => [id, g.label]),
+    );
+  const given = (id: string, digit: string) => ({ kind: 'given', id, digit });
+  const zero = (id: string) => ({ kind: 'given', id, digit: '0', placeholder: true });
+  const point = { kind: 'point' };
+  const faintPoint = { kind: 'point', placeholder: true };
+
+  it('lines the points up in a column of their own: 0.76 + 31.8', () => {
+    const l = L('0.76 + 31.8');
+    expect(l.columns).toBe(6); // a carry column, tens, ones, the point, tenths, hundredths
+    expect(l.rows[1]!.cells).toStrictEqual([
+      null,
+      null,
+      given('g2', '0'),
+      point,
+      given('g4', '7'),
+      given('g5', '6'),
+    ]);
+    // 31.8 has no hundredths: a placeholder 0 holds the place.
+    expect(l.rows[2]!.cells).toStrictEqual([
+      null,
+      given('h1', '3'),
+      given('h2', '1'),
+      point,
+      given('h4', '8'),
+      zero('h5'),
+    ]);
+    expect(l.rows[2]).toMatchObject({ gutter: '+', line: [0, 5] });
+  });
+
+  it('gives the answer row a point, not a box', () => {
+    const l = L('0.76 + 31.8');
+    const answer = l.rows[3]!.cells;
+    expect(answer[3]).toStrictEqual(point);
+    expect(
+      answer.filter((c) => c?.kind === 'box').map((c) => c && 'group' in c && c.group),
+    ).toEqual(['a0', 'a1', 'a2', 'a4', 'a5']);
+    expect(l.groups['a3']).toBeUndefined();
+  });
+
+  it('names the places from the point: 0.76 + 31.8', () => {
+    expect(labels('0.76 + 31.8', 'a')).toEqual({
+      a0: 'Answer, hundreds',
+      a1: 'Answer, tens',
+      a2: 'Answer, ones',
+      a4: 'Answer, tenths',
+      a5: 'Answer, hundredths',
+    });
+    // No carry over the point or the rightmost column. Tenths carry into the ones.
+    expect(labels('0.76 + 31.8', 'c')).toEqual({
+      c0: 'Carry, hundreds',
+      c1: 'Carry, tens',
+      c2: 'Carry, ones',
+      c4: 'Carry, tenths',
+    });
+    expect(L('0.76 + 31.8').rows[0]!.cells.map((c) => c && 'group' in c && c.group)).toEqual([
+      'c0',
+      'c1',
+      'c2',
+      null,
+      'c4',
+      null,
+    ]);
+  });
+
+  it('fills right to left, past the point: 0.76 + 31.8', () => {
+    expect(L('0.76 + 31.8').order).toEqual(['a5', 'a4', 'a2', 'a1', 'a0']);
+  });
+
+  it('gives a whole number a placeholder point and 0: 12.3 + 28', () => {
+    const l = L('12.3 + 28');
+    expect(l.columns).toBe(5);
+    expect(l.rows[1]!.cells).toStrictEqual([
+      null,
+      given('g1', '1'),
+      given('g2', '2'),
+      point,
+      given('g4', '3'),
+    ]);
+    expect(l.rows[2]!.cells).toStrictEqual([
+      null,
+      given('h1', '2'),
+      given('h2', '8'),
+      faintPoint,
+      zero('h4'),
+    ]);
+    expect(l.rows[3]!.cells[3]).toStrictEqual(point);
+    expect(l.order).toEqual(['a4', 'a2', 'a1', 'a0']);
+    expect(labels('12.3 + 28', 'a')).toEqual({
+      a0: 'Answer, hundreds',
+      a1: 'Answer, tens',
+      a2: 'Answer, ones',
+      a4: 'Answer, tenths',
+    });
+    expect(labels('12.3 + 28', 'c')).toEqual({
+      c0: 'Carry, hundreds',
+      c1: 'Carry, tens',
+      c2: 'Carry, ones',
+    });
+  });
+
+  it('reaches the thousandths: 1.234 + 5.6', () => {
+    const l = L('1.234 + 5.6');
+    expect(l.columns).toBe(6);
+    expect(l.rows[2]!.cells).toStrictEqual([
+      null,
+      given('h1', '5'),
+      point,
+      given('h3', '6'),
+      zero('h4'),
+      zero('h5'),
+    ]);
+    expect(l.order).toEqual(['a5', 'a4', 'a3', 'a1', 'a0']);
+    expect(labels('1.234 + 5.6', 'a')).toEqual({
+      a0: 'Answer, tens',
+      a1: 'Answer, ones',
+      a3: 'Answer, tenths',
+      a4: 'Answer, hundredths',
+      a5: 'Answer, thousandths',
+    });
+    expect(labels('1.234 + 5.6', 'c')).toEqual({
+      c0: 'Carry, tens',
+      c1: 'Carry, ones',
+      c3: 'Carry, tenths',
+      c4: 'Carry, hundredths',
+    });
+  });
+
+  it('lines up a whole number written second, and a decimal written first', () => {
+    const l = L('28 + 12.3');
+    expect(l.rows[1]!.cells).toStrictEqual([
+      null,
+      given('g1', '2'),
+      given('g2', '8'),
+      faintPoint,
+      zero('g4'),
+    ]);
+    expect(l.rows[2]!.cells).toStrictEqual([
+      null,
+      given('h1', '1'),
+      given('h2', '2'),
+      point,
+      given('h4', '3'),
+    ]);
+  });
+
+  it.each(['12345 + 0.123', '1234.5 + 99.999', '0.5 + 0.3'])('is a full grid for %s', (t) => {
+    const l = L(t);
+    for (const r of l.rows) expect(r.cells).toHaveLength(l.columns);
+    const cells = l.rows.flatMap((r) => r.cells);
+    for (const g of l.order) {
+      expect(l.groups[g]).toBeDefined();
+      expect(cells.some((c) => c && 'group' in c && c.group === g)).toBe(true);
+    }
+    // Every answer box is in the order, and every carry box is a group.
+    const answerBoxes = l.rows[3]!.cells.filter((c) => c?.kind === 'box');
+    expect(answerBoxes).toHaveLength(l.order.length);
+    for (const c of l.rows[0]!.cells)
+      if (c) expect(l.groups[(c as { group: string }).group]).toBeDefined();
   });
 });

@@ -333,7 +333,7 @@ Entry `chocabloc-questions/elements/stack-pad`. `:host([hidden])` is `display: n
 | `--cq-stack-shadow` | `#F3E6D2` | The edge under the pad |
 | `--cq-stack-ink` | `#1C2B45` | Digits, lines and the division bar |
 | `--cq-stack-ink-soft` | `#4A5878` | The R before the remainder, Erase and Next |
-| `--cq-stack-ink-faint` | `#6B7890` | Crossed-out digits and the faint 0 |
+| `--cq-stack-ink-faint` | `#6B7890` | Crossed-out digits, the faint 0 in a multiplication's tens row, and a decimal sum's placeholder 0s and points |
 | `--cq-stack-note` | `#55627A` | The line under the keys |
 | `--cq-stack-accent` | `#E8873A` | The highlighted box |
 | `--cq-stack-accent-glow` | `rgba(232, 135, 58, .28)` | The glow round it |

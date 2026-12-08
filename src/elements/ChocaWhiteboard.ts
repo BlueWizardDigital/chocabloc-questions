@@ -60,7 +60,7 @@ export class ChocaWhiteboard extends HTMLElement {
       const run = ++this._run;
       if (!expr) {
         this._dropStack();
-        this._dispatchMathError(expr, 'empty-expression');
+        this._mathError(expr, 'empty-expression');
         return;
       }
       const layout = parseMathExpression(expr);
@@ -73,11 +73,11 @@ export class ChocaWhiteboard extends HTMLElement {
       }
       if (!wantPad) this._dropStack();
       if (!layout) {
-        this._dispatchMathError(expr, 'parse-failed');
+        this._mathError(expr, 'parse-failed');
         return;
       }
       if (!onCanvas) {
-        this._dispatchMathError(expr, 'unsupported-layout');
+        this._mathError(expr, 'unsupported-layout');
         return;
       }
       this._mathLayout = layout;
@@ -100,6 +100,12 @@ export class ChocaWhiteboard extends HTMLElement {
     this._run++;
     this._dropStack();
     this._dropTemplate();
+  }
+
+  /** This sum can't go on the Draw tab, so an earlier sum's columns go too. */
+  private _mathError(expr: string, reason: string): void {
+    this._dropTemplate();
+    this._dispatchMathError(expr, reason);
   }
 
   private _dropTemplate(): void {

@@ -36,9 +36,20 @@ const KEY_NAMES: Record<string, string> = {
 };
 
 interface Drawn {
-  cell: Exclude<PadCell, null | { kind: 'text' }>;
+  cell: Exclude<PadCell, null | { kind: 'text' } | { kind: 'point' }>;
   el: HTMLElement;
   text: Text;
+}
+
+/**
+ * Names a point or a placeholder 0. A screen reader can skip a bare point, and faint ink
+ * says "placeholder" only to the eye.
+ */
+function named(el: HTMLElement, name: string, placeholder?: boolean): HTMLElement {
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', name);
+  if (placeholder) el.classList.add('placeholder');
+  return el;
 }
 
 function make(tag: 'div' | 'span' | 'p' | 'button', cls: string, text = ''): HTMLElement {
@@ -216,10 +227,15 @@ export class ChocaStackPad extends HTMLElement {
 
   private _cell(cell: Exclude<PadCell, null>, small: boolean): HTMLElement {
     if (cell.kind === 'text') return make('span', 'in label', cell.text);
+    if (cell.kind === 'point') {
+      const name = cell.placeholder ? 'Placeholder point' : 'Point';
+      return named(make('span', 'in given point', '.'), name, cell.placeholder);
+    }
     let el: HTMLElement;
     if (cell.kind === 'given') {
       el = cell.borrow ? make('button', 'in given crossable') : make('span', 'in given');
       el.dataset.given = cell.id;
+      if (cell.placeholder) named(el, 'Placeholder 0', true);
     } else {
       el = make('button', `in ${cell.kind}${small ? ' small' : ''}`);
       el.setAttribute('part', 'sp-box');

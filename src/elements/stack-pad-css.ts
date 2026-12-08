@@ -79,7 +79,7 @@ export const STACK_PAD_CSS = `
 }
 .box:hover { border-color: var(--tone, var(--edge-dark)); }
 .small { width: min(100% - 8px, var(--in) - 10px); height: 28px; font-size: 18px; border-radius: 8px; background: var(--tint); }
-.hint { color: var(--ink-faint); font-weight: 400; }
+.hint, .placeholder { color: var(--ink-faint); font-weight: 400; }
 .drop {
   border: 2px dashed var(--edge-dark); border-radius: 12px; cursor: pointer;
   background: var(--cq-stack-arrow-bg, #F7F9FC); color: var(--cq-stack-teal-dark, #0B6E5B);

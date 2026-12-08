@@ -211,6 +211,126 @@ describe('<choca-stack-pad>', () => {
     expect($(pad, '[part="sp-panel"]')).to.equal(null);
   });
 
+  describe('decimal addition', () => {
+    /** Each row's columns, as seen: a digit, '.', '·0' for a placeholder 0, '·.' for a placeholder point, '□' for a box. */
+    const seen = (pad: ChocaStackPad) =>
+      $$(pad, '.row').map((row) =>
+        [...row.querySelectorAll<HTMLElement>('.slot')]
+          .map((slot) => {
+            const el = slot.firstElementChild as HTMLElement | null;
+            if (!el) return ' ';
+            if (el.dataset.group) return '□';
+            return (el.classList.contains('placeholder') ? '·' : '') + el.textContent;
+          })
+          .join(''),
+      );
+    const color = (el: Element) => getComputedStyle(el).color;
+
+    it('lines up the points, with placeholder zeros: 0.76 + 31.8', async () => {
+      const pad = await mount('0.76 + 31.8 = ?');
+      expect(seen(pad)).to.deep.equal([
+        '□□□ □ ', // carries: none over the point or the hundredths
+        '  0.76',
+        ' 31.8·0',
+        '□□□.□□', // the answer's point is given, not a box
+      ]);
+    });
+
+    it('gives a whole number a placeholder point and 0: 12.3 + 28', async () => {
+      const pad = await mount('12.3 + 28 = ?');
+      expect(seen(pad)).to.deep.equal(['□□□  ', ' 12.3', ' 28·.·0', '□□□.□']);
+    });
+
+    it('draws placeholders in the faint ink and says what they are', async () => {
+      const pad = await mount('12.3 + 28');
+      pad.style.setProperty('--cq-stack-ink-faint', 'rgb(1, 2, 3)');
+      const placeholders = $$(pad, '.placeholder');
+      expect(placeholders.map((el) => el.getAttribute('aria-label'))).to.deep.equal([
+        'Placeholder point',
+        'Placeholder 0',
+      ]);
+      for (const el of placeholders) {
+        expect(color(el)).to.equal('rgb(1, 2, 3)');
+        expect(el.getAttribute('role')).to.equal('img');
+        expect(el.matches('button, [data-group], [tabindex]')).to.equal(false);
+      }
+      const points = $$(pad, '.point:not(.placeholder)');
+      expect(points.map((el) => el.getAttribute('aria-label'))).to.deep.equal(['Point', 'Point']);
+      for (const el of points) expect(color(el)).to.not.equal('rgb(1, 2, 3)');
+    });
+
+    it('names each box by its place from the point', async () => {
+      const pad = await mount('1.234 + 5.6');
+      const names = (prefix: string) =>
+        $$(pad, `[data-group^="${prefix}"]`).map((b) => b.getAttribute('aria-label'));
+      expect(names('a')).to.deep.equal([
+        'Answer, tens, empty',
+        'Answer, ones, empty',
+        'Answer, tenths, empty',
+        'Answer, hundredths, empty',
+        'Answer, thousandths, empty',
+      ]);
+      expect(names('c')).to.deep.equal([
+        'Carry, tens, empty',
+        'Carry, ones, empty',
+        'Carry, tenths, empty',
+        'Carry, hundredths, empty',
+      ]);
+    });
+
+    it('fills right to left and steps over the point, by tap and by keyboard', async () => {
+      const pad = await mount('0.76 + 31.8');
+      expect(current(pad)).to.deep.equal(['a5']);
+      keys(pad, '65');
+      expect(current(pad)).to.deep.equal(['a2']);
+      await sendKeys({ press: '3' });
+      expect(current(pad)).to.deep.equal(['a1']);
+      await sendKeys({ press: 'ArrowRight' });
+      expect(current(pad)).to.deep.equal(['a2']);
+      await sendKeys({ press: 'ArrowRight' });
+      expect(current(pad)).to.deep.equal(['a4']);
+      await sendKeys({ press: 'ArrowLeft' });
+      await sendKeys({ press: 'ArrowUp' });
+      expect(current(pad), 'the carry from the tenths sits over the ones').to.deep.equal(['c2']);
+      await sendKeys({ press: '1' });
+      expect([box(pad, 'c2'), current(pad)]).to.deep.equal(['1', ['a2']]);
+      expect(['a5', 'a4', 'a2'].map((g) => box(pad, g))).to.deep.equal(['6', '5', '3']);
+    });
+
+    it('never shows the answer', async () => {
+      for (const [sum, answers] of [
+        ['0.76 + 31.8', ['32.56', '3256']],
+        ['12.3 + 28', ['40.3', '403']],
+        ['4.19 + 85.66', ['89.85', '8985']],
+      ] as const) {
+        const pad = await mount(sum);
+        const panel = $(pad, '[part="sp-panel"]');
+        const attributes = [...panel.querySelectorAll('*')]
+          .flatMap((el) => [...el.attributes].map((a) => a.value))
+          .join(' ');
+        for (const answer of answers) {
+          expect(panel.textContent, sum).to.not.contain(answer);
+          expect(attributes, sum).to.not.contain(answer);
+        }
+      }
+    });
+
+    it('fits a phone, even the widest', async () => {
+      for (const sum of ['4.19 + 85.66', '12345 + 0.123']) {
+        const pad = await mount(sum, 288);
+        const panel = $(pad, '[part="sp-panel"]');
+        expect(pad.scrollWidth, sum).to.be.at.most(pad.clientWidth);
+        expect(panel.scrollWidth, sum).to.be.at.most(panel.clientWidth);
+        expect(panel.getBoundingClientRect().width, sum).to.be.at.most(288);
+        for (const b of $$(pad, '[part="sp-box"]:not(.small)'))
+          expect(b.offsetHeight).to.be.at.least(44);
+      }
+      // A sum from the bank is no wider than the widest whole sum.
+      const slot = $(await mount('4.19 + 85.66', 288), '.slot').getBoundingClientRect().width;
+      expect(slot).to.be.at.least(35);
+    });
+  });
+
   describe('keyboard', () => {
     it('types with the keyboard and keeps keys from the page', async () => {
       const pad = await mount(ADD);
