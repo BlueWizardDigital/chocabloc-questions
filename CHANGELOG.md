@@ -21,8 +21,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **The whiteboard drops the last sum's columns** (Trello 512): when `setMathExpression` got an empty text, a text that
-  doesn't parse, or a sum the Draw tab can't lay out (× and ÷ without the pad), the previous sum's template stayed on
-  the canvas. So `345 + 278` then `24 × 13` still showed the + columns. The template now goes before
+  doesn't parse, or a sum the Draw tab can't lay out (× and ÷ without the pad), or failed unexpectedly, the previous
+  sum's template stayed on the canvas. So `345 + 278` then `24 × 13` still showed the + columns. The template now goes before
   `choca-whiteboard-math-error` fires, with the same `reason` as before.
 
 ## [0.7.0-beta.9] — 2026-12-08

@@ -178,6 +178,19 @@ describe('math template', () => {
     }
   });
 
+  it('an unexpected error drops the last sum too', async () => {
+    const el = mount(`<choca-whiteboard></choca-whiteboard>`);
+    await frame();
+    const reasons: string[] = [];
+    el.addEventListener('choca-whiteboard-math-error', ((e: CustomEvent) => { reasons.push(e.detail.reason); }) as EventListener);
+    asWb(el).setMathExpression('345 + 278');
+    // A throw inside setMathExpression, after the new sum has been read.
+    el.hasAttribute = () => { throw new Error('boom'); };
+    asWb(el).setMathExpression('12 + 34');
+    expect(reasons).to.deep.equal(['unexpected-error']);
+    expect(asWb(el).hasMathTemplate).to.equal(false);
+  });
+
   it('clearMathTemplate removes template', async () => {
     const el = mount(`<choca-whiteboard></choca-whiteboard>`);
     await frame();
@@ -565,6 +578,63 @@ describe('Stack it tab', () => {
     expect(pad(el)!.shadowRoot!.querySelectorAll('.point').length).to.equal(3);
     expect(asWb(el).hasMathTemplate).to.equal(true);
     expect(seen).to.deep.equal([]);
+  });
+
+  describe("a sum the Draw tab can't lay out, between two it can", () => {
+    let spy: ReturnType<typeof spyCanvas>;
+    beforeEach(() => { spy = spyCanvas(); });
+    afterEach(() => spy.restore());
+    const math = (el: HTMLElement) => el.shadowRoot!.querySelector<HTMLElement>('[data-tool="math"]')!;
+    /** The texts the Draw tab's canvas shows now: Undo with no strokes only redraws it. */
+    const onCanvas = (el: HTMLElement) => {
+      spy.calls.length = 0;
+      el.shadowRoot!.querySelector<HTMLElement>('[data-tool="undo"]')!.click();
+      return texts(spy.calls).map(textOf);
+    };
+
+    for (const withPad of [true, false]) {
+      it(withPad ? 'with stack-pad: +, ×, +' : 'without stack-pad: +, ×, +', async () => {
+        const el = mount(`<choca-whiteboard${withPad ? ' stack-pad' : ''}></choca-whiteboard>`);
+        const seen = errors(el);
+        await frame();
+        asWb(el).setMathExpression('0.76 + 31.8');
+        await settle();
+        expect(asWb(el).hasMathTemplate).to.equal(true);
+        expect(onCanvas(el)).to.deep.equal(['0.76', '31.8', '+']);
+        expect(shown(pad(el)), 'the pad takes a decimal sum').to.equal(withPad);
+
+        asWb(el).setMathExpression('24 × 13');
+        await settle();
+        expect(asWb(el).hasMathTemplate, 'after ×').to.equal(false);
+        expect(onCanvas(el), 'the + columns are gone').to.deep.equal([]);
+        expect(math(el).style.display === 'none', 'Math button hidden').to.equal(true);
+        expect(seen).to.deep.equal(withPad ? [] : ['unsupported-layout']);
+
+        asWb(el).setMathExpression('1.5 + 2.5');
+        await settle();
+        expect(asWb(el).hasMathTemplate, 'after the last +').to.equal(true);
+        if (withPad) tab(el, 'draw').click();
+        expect(shown(canvas(el))).to.equal(true);
+        expect([shown(math(el)), math(el).getAttribute('aria-pressed')]).to.deep.equal([true, 'true']);
+        expect(onCanvas(el), 'the Draw tab shows the new sum').to.deep.equal(['1.5', '2.5', '+']);
+      });
+    }
+
+    it('stack-pad added after a × sum that followed a + sum', async () => {
+      const el = mount(`<choca-whiteboard math-expression="345 + 278"></choca-whiteboard>`);
+      const seen = errors(el);
+      await frame();
+      expect(asWb(el).hasMathTemplate).to.equal(true);
+      el.setAttribute('math-expression', '24 × 13');
+      el.setAttribute('stack-pad', '');
+      await settle();
+      expect(shown(pad(el))).to.equal(true);
+      expect(tab(el, 'stack').getAttribute('aria-pressed')).to.equal('true');
+      expect(asWb(el).hasMathTemplate).to.equal(false);
+      tab(el, 'draw').click();
+      expect(onCanvas(el), 'no + columns on Draw').to.deep.equal([]);
+      expect(seen, 'reported once, before the pad').to.deep.equal(['unsupported-layout']);
+    });
   });
 
   it('a + sum keeps the Math template on the Draw tab', async () => {

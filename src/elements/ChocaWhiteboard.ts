@@ -92,7 +92,7 @@ export class ChocaWhiteboard extends HTMLElement {
       }));
       if (wantPad) this._openStack(expr, run);
     } catch {
-      this._dispatchMathError(expr, 'unexpected-error');
+      this._mathError(expr, 'unexpected-error');
     }
   }
 

@@ -278,7 +278,7 @@ describe('<choca-stack-pad>', () => {
       ]);
     });
 
-    it('fills right to left and steps over the point, by tap and by keyboard', async () => {
+    it('fills right to left and steps over the point, from the number keys and the keyboard', async () => {
       const pad = await mount('0.76 + 31.8');
       expect(current(pad)).to.deep.equal(['a5']);
       keys(pad, '65');
@@ -295,6 +295,25 @@ describe('<choca-stack-pad>', () => {
       await sendKeys({ press: '1' });
       expect([box(pad, 'c2'), current(pad)]).to.deep.equal(['1', ['a2']]);
       expect(['a5', 'a4', 'a2'].map((g) => box(pad, g))).to.deep.equal(['6', '5', '3']);
+    });
+
+    it('a tap on a point or a placeholder leaves the highlight and the boxes alone', async () => {
+      const pad = await mount('12.3 + 28');
+      keys(pad, '3');
+      const state = () => [current(pad), box(pad, 'a4'), $$(pad, '[data-group]').filter((b) => b.textContent).length];
+      expect(state()).to.deep.equal([['a2'], '3', 1]);
+      const targets = $$(pad, '.point, .placeholder');
+      // Three points, one of them a placeholder, and a placeholder 0.
+      expect(targets.map((el) => el.getAttribute('aria-label'))).to.deep.equal([
+        'Point',
+        'Placeholder point',
+        'Placeholder 0',
+        'Point',
+      ]);
+      for (const el of targets) {
+        await clickOn(el);
+        expect(state(), el.getAttribute('aria-label')!).to.deep.equal([['a2'], '3', 1]);
+      }
     });
 
     it('never shows the answer', async () => {

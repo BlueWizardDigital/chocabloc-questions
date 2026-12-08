@@ -44,6 +44,8 @@ export interface PadLayout {
 const PLACES = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands'];
 export const placeName = (fromRight: number): string => PLACES[fromRight] ?? `place ${fromRight}`;
 const DECIMAL_PLACES = ['tenths', 'hundredths', 'thousandths'];
+const decimalPlaceName = (fromPoint: number): string =>
+  DECIMAL_PLACES[fromPoint - 1] ?? `decimal place ${fromPoint}`;
 const MINUS = '−';
 
 /** Builds the rows and groups from the two numbers only. It never works out the answer. */
@@ -73,7 +75,7 @@ class Builder {
     this.groups[id] = { max: 1, advanceAt: 1, ...g };
   }
 
-  /** A row of one-digit boxes, one group per column, and none in column `skip`. */
+  /** A row of one-digit boxes, one group per column. Column `skip` gets `skipped` instead. */
   boxRow(
     prefix: string,
     from: number,
@@ -81,10 +83,14 @@ class Builder {
     label: (col: number) => string,
     extra: Partial<PadRow> = {},
     skip?: number,
+    skipped: PadCell = null,
   ): void {
     const cells = this.blank();
     for (let col = from; col <= to; col++) {
-      if (col === skip) continue;
+      if (col === skip) {
+        cells[col] = skipped;
+        continue;
+      }
       this.group(`${prefix}${col}`, { label: label(col) });
       cells[col] = { kind: 'box', group: `${prefix}${col}`, place: 0 };
     }
@@ -153,13 +159,13 @@ function addition({ a, b }: StackSum): PadLayout {
   const point = Math.max(aWhole.length, bWhole.length) + 1; // + 1: the column the last carry makes
   const n = decimals ? point + 1 + decimals : point;
   const place = (col: number): string =>
-    col < point ? placeName(point - 1 - col) : DECIMAL_PLACES[col - point - 1]!;
+    col < point ? placeName(point - 1 - col) : decimalPlaceName(col - point);
   const bd = new Builder(n);
   bd.boxRow('c', 0, n - 2, (c) => `Carry, ${place(c)}`, { small: true, tone: 'gold' }, point);
   bd.numberRow(a, 'g', point);
   bd.numberRow(b, 'h', point, { gutter: '+', line: [0, n - 1] });
-  bd.boxRow('a', 0, n - 1, (c) => `Answer, ${place(c)}`, {}, point);
-  if (decimals) bd.rows[3]!.cells[point] = { kind: 'point' }; // given, not a box
+  // The answer's point is given, not a box. A whole sum's point column is past the edge.
+  bd.boxRow('a', 0, n - 1, (c) => `Answer, ${place(c)}`, {}, point, { kind: 'point' });
   return bd.done(answerOrder('a', n).filter((g) => g !== `a${point}`));
 }
 
