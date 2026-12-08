@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.0-beta.10] — 2026-12-08
+
+**Minor** (Trello 512): decimal addition on the Stack it pad, and a whiteboard fix; nothing renamed or removed.
+Only the ChocaBLOC host app moves to this release now.
+
 ### Added
 
 - **Decimal addition on the Stack it pad** (minor, Trello 512): `stackSum` now accepts a + sum where at least one
