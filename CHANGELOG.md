@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.0-beta.9] — 2026-12-08
+
+**Minor** (Trello 512): the Stack it pad, the number writer and the handwriting reader; nothing renamed or removed.
+Only the ChocaBLOC host app moves to this release now.
+
 ### Added
 
 - **`<choca-stack-pad>`** (minor, Trello 512): a working pad that lays a sum out in columns, with boxes for
